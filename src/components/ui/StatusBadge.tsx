@@ -1,32 +1,34 @@
+"use client";
+
 import React from "react";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Token } from "@astryxdesign/core/Token";
 
-type Tone = "emerald" | "amber" | "rose" | "neutral";
+type SemanticTone = "emerald" | "amber" | "rose" | "neutral";
 
-const TONE_CLASSES: Record<Tone, { pill: string; dot: string }> = {
-  emerald: {
-    pill: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-    dot: "bg-emerald-400",
-  },
-  amber: {
-    pill: "border-amber-500/20 bg-amber-500/10 text-amber-400",
-    dot: "bg-amber-400",
-  },
-  rose: {
-    pill: "border-rose-500/20 bg-rose-500/10 text-rose-400",
-    dot: "bg-rose-400",
-  },
-  neutral: {
-    pill: "border-zinc-700 bg-zinc-800 text-zinc-300",
-    dot: "bg-zinc-400",
-  },
+const TONE_MAP: Record<
+  SemanticTone,
+  {
+    tokenColor: "green" | "yellow" | "red" | "gray";
+    dotVariant: "success" | "warning" | "error" | "neutral";
+  }
+> = {
+  emerald: { tokenColor: "green", dotVariant: "success" },
+  amber: { tokenColor: "yellow", dotVariant: "warning" },
+  rose: { tokenColor: "red", dotVariant: "error" },
+  neutral: { tokenColor: "gray", dotVariant: "neutral" },
 };
 
-export function resolveStatusBadge(rawStatus: string): { label: string; tone: Tone } {
+export function resolveStatusBadge(rawStatus: string): {
+  label: string;
+  tone: SemanticTone;
+} {
   const normalized = rawStatus.toLowerCase().trim();
   switch (normalized) {
     case "active":
       return { label: "Active", tone: "emerald" };
     case "online":
+    case "up":
       return { label: "Online", tone: "emerald" };
     case "installed":
       return { label: "Installed", tone: "emerald" };
@@ -46,7 +48,10 @@ export function resolveStatusBadge(rawStatus: string): { label: string; tone: To
       return { label: "At Capacity", tone: "rose" };
     default:
       return {
-        label: rawStatus.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Unknown",
+        label:
+          rawStatus
+            .replace(/_/g, " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase()) || "Unknown",
         tone: "neutral",
       };
   }
@@ -60,14 +65,22 @@ export function StatusBadge({
   customLabel?: string;
 }) {
   const { label, tone } = resolveStatusBadge(status);
-  const styles = TONE_CLASSES[tone];
+  const { tokenColor, dotVariant } = TONE_MAP[tone];
+  const displayLabel = customLabel ?? label;
+  const isPulsing = status.toLowerCase().trim() === "online";
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5 ${styles.pill}`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} aria-hidden="true" />
-      {customLabel ?? label}
-    </span>
+    <Token
+      size="sm"
+      color={tokenColor}
+      label={displayLabel}
+      icon={
+        <StatusDot
+          variant={dotVariant}
+          label={displayLabel}
+          isPulsing={isPulsing}
+        />
+      }
+    />
   );
 }

@@ -1,21 +1,37 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
-  ArrowRight,
-  Calendar,
-  Clock,
   CreditCard,
-  Loader2,
   LogOut,
-  MapPin,
-  Phone,
   RefreshCw,
   Router,
-  Wifi,
 } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Center } from "@astryxdesign/core/Center";
+import { Code } from "@astryxdesign/core/Code";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
+import { Divider } from "@astryxdesign/core/Divider";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
+import { Link } from "@astryxdesign/core/Link";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Switch } from "@astryxdesign/core/Switch";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
 import {
   CUSTOMER_UNAUTH_EVENT,
   clearCustomerToken,
@@ -24,12 +40,9 @@ import {
 } from "@/lib/api";
 import { formatDate, formatNaira } from "@/lib/format";
 import type { CustomerProfile } from "@/types/api";
-import { PublicNavbar } from "@/components/PublicNavbar";
-import { CopyButton } from "@/components/ui/CopyButton";
+import { PublicShell } from "@/components/PublicNavbar";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { SwitchControl } from "@/components/ui/SwitchControl";
 import { useToast } from "@/components/ui/ToastProvider";
 
 export default function CustomerDashboardPage() {
@@ -64,7 +77,9 @@ export default function CustomerDashboardPage() {
       const tokenStillPresent = Boolean(getCustomerToken());
       if (tokenStillPresent) {
         setLoadError(
-          err instanceof Error ? err.message : "Failed to load your account details."
+          err instanceof Error
+            ? err.message
+            : "Failed to load your account details."
         );
       } else {
         setProfile(null);
@@ -91,7 +106,8 @@ export default function CustomerDashboardPage() {
       setInitializing(false);
     };
     window.addEventListener(CUSTOMER_UNAUTH_EVENT, onUnauthorized);
-    return () => window.removeEventListener(CUSTOMER_UNAUTH_EVENT, onUnauthorized);
+    return () =>
+      window.removeEventListener(CUSTOMER_UNAUTH_EVENT, onUnauthorized);
   }, []);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -156,7 +172,9 @@ export default function CustomerDashboardPage() {
         curr ? { ...curr, auto_pay_enabled: previousEnabled } : curr
       );
       const msg =
-        err instanceof Error ? err.message : "Could not update Auto-Pay preference.";
+        err instanceof Error
+          ? err.message
+          : "Could not update Auto-Pay preference.";
       toast.error("Auto-Pay update failed", msg);
     } finally {
       setUpdatingAutoPay(false);
@@ -164,382 +182,333 @@ export default function CustomerDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50">
-      <PublicNavbar />
-
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
-        {initializing ? (
-          <div className="space-y-6" aria-busy="true" aria-label="Loading customer dashboard">
-            <div className="flex flex-col justify-between gap-4 border-b border-zinc-800 pb-6 sm:flex-row sm:items-center">
-              <div className="space-y-2">
-                <Skeleton className="h-7 w-56" />
-                <Skeleton className="h-4 w-40" />
-              </div>
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-7 w-24 rounded-full" />
-                <Skeleton className="h-7 w-28 rounded-full" />
-                <Skeleton className="h-9 w-24 rounded-lg" />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <Skeleton className="h-72 w-full rounded-xl" />
-              <Skeleton className="h-72 w-full rounded-xl" />
-            </div>
-          </div>
-        ) : loadError && !profile ? (
-          <div className="mx-auto max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-6 text-center">
-            <AlertCircle className="mx-auto h-8 w-8 text-rose-400" aria-hidden="true" />
-            <h1 className="mt-3 text-base font-semibold text-zinc-50">
-              Unable to load dashboard
-            </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{loadError}</p>
-            <div className="mt-5 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => void fetchProfile(false)}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Retry</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
-        ) : !profile ? (
-          /* Unauthenticated State: Minimalist Customer Login Card */
-          <div className="mx-auto max-w-md py-6 sm:py-10">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6 sm:p-8">
-              <div className="mb-6">
-                <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-emerald-400">
-                  <Wifi className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <h1 className="mt-4 text-xl font-semibold tracking-tight text-zinc-50">
-                  Customer Portal
-                </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Sign in to view your NFiber connection, PPPoE credentials, and billing settings.
-                </p>
-              </div>
+    <PublicShell>
+      {initializing ? (
+        <Layout height="auto" contentWidth={1040} padding={6}>
+          <LayoutContent padding={0} isScrollable={false}>
+            <VStack gap={5}>
+              <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
+                <VStack gap={1.5}>
+                  <Skeleton width={220} height={28} radius={2} index={0} />
+                  <Skeleton width={160} height={18} radius={2} index={1} />
+                </VStack>
+                <HStack gap={2}>
+                  <Skeleton width={88} height={26} radius="rounded" index={2} />
+                  <Skeleton width={104} height={26} radius="rounded" index={3} />
+                  <Skeleton width={84} height={32} radius={2} index={4} />
+                </HStack>
+              </HStack>
+              <Divider />
+              <Grid columns={{ minWidth: 340, max: 2 }} gap={5}>
+                <Skeleton height={272} radius={3} index={5} />
+                <Skeleton height={272} radius={3} index={6} />
+              </Grid>
+            </VStack>
+          </LayoutContent>
+        </Layout>
+      ) : loadError && !profile ? (
+        <Center minHeight="68dvh" padding={6}>
+          <Card width="100%" maxWidth={440} padding={6}>
+            <EmptyState
+              headingLevel={1}
+              icon={<AlertCircle size={28} />}
+              title="Unable to load dashboard"
+              description={loadError}
+              actions={
+                <HStack gap={2} justify="center" wrap="wrap">
+                  <Button
+                    label="Retry"
+                    variant="primary"
+                    icon={<RefreshCw size={14} />}
+                    onClick={() => void fetchProfile(false)}
+                  />
+                  <Button
+                    label="Sign out"
+                    variant="secondary"
+                    onClick={handleLogout}
+                  />
+                </HStack>
+              }
+            />
+          </Card>
+        </Center>
+      ) : !profile ? (
+        /* Unauthenticated State: Centered Login Card */
+        <Center minHeight="74dvh" padding={6}>
+          <Card width="100%" maxWidth={420} padding={6}>
+            <VStack gap={5}>
+              <VStack gap={1.5} hAlign="start">
+                <Token
+                  size="sm"
+                  color="green"
+                  label="NFiber Self-Service"
+                  icon={<StatusDot variant="success" label="Active" />}
+                />
+                <Heading level={1}>Customer Portal</Heading>
+                <Text color="secondary">
+                  Sign in to view your NFiber connection, PPPoE credentials, and
+                  billing preferences.
+                </Text>
+              </VStack>
 
               {loginError ? (
-                <div
-                  role="alert"
-                  className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
-                  <span>{loginError}</span>
-                </div>
+                <Banner
+                  status="error"
+                  title="Authentication error"
+                  description={loginError}
+                  collapsible={false}
+                />
               ) : null}
 
-              <form method="post" onSubmit={(e) => void handleLogin(e)} className="space-y-4">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="customer-email" className="text-sm font-medium text-zinc-200">
-                    Email Address <span aria-hidden="true" className="text-rose-400">*</span>
-                  </label>
-                  <input
-                    id="customer-email"
-                    name="email"
+              <form method="post" onSubmit={(e) => void handleLogin(e)}>
+                <FormLayout>
+                  <TextInput
                     type="email"
-                    required
+                    label="Email Address"
+                    htmlName="email"
+                    isRequired
                     autoComplete="username"
-                    spellCheck={false}
+                    hasSpellCheck={false}
+                    hasAutoCorrect={false}
+                    autoCapitalize="none"
                     enterKeyHint="next"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={setEmail}
                     placeholder="you@example.com"
-                    className="ng-input min-h-[44px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-zinc-50 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
+                    width="100%"
                   />
-                </div>
 
-                <PasswordInput
-                  id="customer-password"
-                  name="password"
-                  label="Password"
-                  required
-                  autoComplete="current-password"
-                  enterKeyHint="done"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your portal password"
-                />
+                  <PasswordInput
+                    label="Password"
+                    htmlName="password"
+                    isRequired
+                    autoComplete="current-password"
+                    enterKeyHint="done"
+                    value={password}
+                    onChange={setPassword}
+                    placeholder="Enter your portal password"
+                  />
 
-                <button
-                  type="submit"
-                  disabled={loggingIn}
-                  className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {loggingIn ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>Signing in...</span>
-                    </>
-                  ) : (
-                    <span>Sign In</span>
-                  )}
-                </button>
+                  <Button
+                    type="submit"
+                    label="Sign In"
+                    variant="primary"
+                    size="lg"
+                    width="100%"
+                    isLoading={loggingIn}
+                  />
+                </FormLayout>
               </form>
 
-              <div className="mt-6 border-t border-zinc-800 pt-5 text-center">
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-emerald-400"
-                >
-                  <span>New to NFiber? Order Fiber</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <Divider />
+
+              <HStack gap={1.5} justify="center" vAlign="center" wrap="wrap">
+                <Text type="supporting" color="secondary">
+                  New to NFiber?
+                </Text>
+                <Link href="/" weight="semibold" isStandalone size="sm">
+                  Order Fiber
                 </Link>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* Authenticated State: Self-Service Bento Dashboard */
-          <div className="space-y-6">
-            {/* Top Header */}
-            <div className="flex flex-col justify-between gap-4 border-b border-zinc-800 pb-6 sm:flex-row sm:items-center">
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
-                  {profile.full_name}
-                </h1>
-                <p className="mt-0.5 text-sm text-zinc-400">{profile.email}</p>
-              </div>
+              </HStack>
+            </VStack>
+          </Card>
+        </Center>
+      ) : (
+        /* Authenticated State: Self-Service Bento Dashboard */
+        <Layout
+          height="auto"
+          contentWidth={1040}
+          padding={6}
+          header={
+            <LayoutHeader hasDivider padding={0} paddingBlockEnd={4}>
+              <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
+                <VStack gap={0.5}>
+                  <Heading level={1}>{profile.full_name}</Heading>
+                  <Text color="secondary">{profile.email}</Text>
+                </VStack>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-zinc-500">Account:</span>
-                  <StatusBadge status={profile.status} />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-zinc-500">Install:</span>
-                  <StatusBadge status={profile.install_status} />
-                </div>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <HStack gap={1.5} vAlign="center">
+                    <Text type="supporting" color="secondary">
+                      Account:
+                    </Text>
+                    <StatusBadge status={profile.status} />
+                  </HStack>
 
-                <button
-                  type="button"
-                  disabled={refreshing}
-                  onClick={() => void fetchProfile(true)}
-                  aria-label="Refresh account status"
-                  title="Refresh account status"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-                    aria-hidden="true"
+                  <HStack gap={1.5} vAlign="center">
+                    <Text type="supporting" color="secondary">
+                      Install:
+                    </Text>
+                    <StatusBadge status={profile.install_status} />
+                  </HStack>
+
+                  <IconButton
+                    label="Refresh account status"
+                    tooltip="Refresh status"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={refreshing}
+                    icon={<RefreshCw size={15} />}
+                    onClick={() => void fetchProfile(true)}
                   />
-                </button>
 
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Logout</span>
-                </button>
-              </div>
-            </div>
+                  <Button
+                    label="Logout"
+                    variant="secondary"
+                    size="sm"
+                    icon={<LogOut size={15} />}
+                    onClick={handleLogout}
+                  />
+                </HStack>
+              </HStack>
+            </LayoutHeader>
+          }
+          content={
+            <LayoutContent padding={0} isScrollable={false}>
+              <VStack gap={5} paddingBlockStart={5}>
+                {/* Contextual Alert Banners */}
+                {profile.status === "suspended" ? (
+                  <Banner
+                    status="error"
+                    title="Service Paused — Billing Renewal Required"
+                    description="Your NFiber PPPoE session is currently suspended due to an overdue billing cycle. Enable Auto-Pay with an active card or contact Nexusgrid Billing Support to restore high-speed access immediately."
+                    collapsible={false}
+                  />
+                ) : null}
 
-            {/* Contextual Alert Banners */}
-            {profile.status === "suspended" ? (
-              <div
-                role="alert"
-                className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200"
-              >
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold text-rose-300">
-                    Service Paused — Billing Renewal Required
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-rose-200/90">
-                    Your NFiber PPPoE session is currently suspended due to an overdue billing cycle.
-                    Enable Auto-Pay with an active card or contact Nexusgrid Billing Support to restore high-speed access immediately.
-                  </p>
-                </div>
-              </div>
-            ) : null}
+                {profile.install_status === "pending_install" ? (
+                  <Banner
+                    status="warning"
+                    title="Fiber Installation Pending Scheduling"
+                    description={`Your subscription order and payment have been logged. Our Abuja field engineering team will call ${profile.phone} to schedule your drop cable and ONT installation.`}
+                    collapsible={false}
+                  />
+                ) : null}
 
-            {profile.install_status === "pending_install" ? (
-              <div
-                role="status"
-                className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200"
-              >
-                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold text-amber-300">
-                    Fiber Installation Pending Scheduling
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-200/90">
-                    Your subscription order and payment have been logged. Our Abuja field engineering
-                    team will call <span className="font-medium text-amber-100">{profile.phone}</span> to schedule your drop cable and ONT installation.
-                  </p>
-                </div>
-              </div>
-            ) : null}
+                {/* 2-Column Bento Grid */}
+                <Grid columns={{ minWidth: 340, max: 2 }} gap={5}>
+                  {/* Card 1: Plan & Billing */}
+                  <Card padding={5} height="100%">
+                    <VStack gap={4} justify="between" height="100%">
+                      <VStack gap={4}>
+                        <HStack justify="between" vAlign="center" gap={2}>
+                          <HStack gap={2} vAlign="center">
+                            <Icon
+                              icon={CreditCard}
+                              size="sm"
+                              color="secondary"
+                            />
+                            <Heading level={2}>Plan &amp; Billing</Heading>
+                          </HStack>
+                          {profile.speed_profile ? (
+                            <Code>{profile.speed_profile}</Code>
+                          ) : null}
+                        </HStack>
 
-            {/* 2-Column Bento Grid */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* Card 1: Plan & Billing */}
-              <section
-                aria-labelledby="plan-billing-heading"
-                className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-300">
-                        <CreditCard className="h-4 w-4" aria-hidden="true" />
-                      </div>
-                      <h2 id="plan-billing-heading" className="text-base font-semibold text-zinc-50">
-                        Plan &amp; Billing
-                      </h2>
-                    </div>
-                    {profile.speed_profile ? (
-                      <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs font-medium text-emerald-400">
-                        {profile.speed_profile}
-                      </span>
-                    ) : null}
-                  </div>
+                        <Divider />
 
-                  <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-4">
-                      <dt className="text-xs text-zinc-400">Subscribed Plan</dt>
-                      <dd className="mt-1 text-base font-semibold text-zinc-50">
-                        {profile.plan_name ?? "—"}
-                      </dd>
-                    </div>
+                        <MetadataList>
+                          <MetadataListItem label="Subscribed Plan">
+                            <Text weight="semibold">
+                              {profile.plan_name ?? "—"}
+                            </Text>
+                          </MetadataListItem>
 
-                    <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-4">
-                      <dt className="text-xs text-zinc-400">Monthly Rate</dt>
-                      <dd className="mt-1 font-mono text-base font-semibold text-zinc-50">
-                        {profile.monthly_price_kobo !== null &&
-                        profile.monthly_price_kobo !== undefined
-                          ? `${formatNaira(profile.monthly_price_kobo)} / mo`
-                          : "—"}
-                      </dd>
-                    </div>
+                          <MetadataListItem label="Monthly Rate">
+                            <Text weight="semibold" hasTabularNumbers>
+                              {profile.monthly_price_kobo !== null &&
+                              profile.monthly_price_kobo !== undefined
+                                ? `${formatNaira(
+                                    profile.monthly_price_kobo
+                                  )} / mo`
+                                : "—"}
+                            </Text>
+                          </MetadataListItem>
 
-                    <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-4 sm:col-span-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <dt className="flex items-center gap-1.5 text-xs text-zinc-400">
-                          <Calendar className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-                          <span>Next Billing Date</span>
-                        </dt>
-                        <dd className="font-mono text-sm font-medium text-zinc-100">
-                          {formatDate(profile.next_billing_date)}
-                        </dd>
-                      </div>
-                    </div>
-                  </dl>
-                </div>
+                          <MetadataListItem label="Next Billing Date">
+                            <Text weight="medium" hasTabularNumbers>
+                              {formatDate(profile.next_billing_date)}
+                            </Text>
+                          </MetadataListItem>
+                        </MetadataList>
+                      </VStack>
 
-                {/* Interactive Auto-Pay Switch */}
-                <div className="mt-6 flex items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950 p-4">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="customer-autopay-switch"
-                      className="cursor-pointer text-sm font-medium text-zinc-100"
-                    >
-                      Automatic Renewal (Auto-Pay)
-                    </label>
-                    <p id="autopay-desc" className="mt-0.5 text-xs text-zinc-400">
-                      Automatically renew your monthly subscription via Paystack authorization.
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {updatingAutoPay ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-zinc-400" aria-hidden="true" />
-                    ) : null}
-                    <SwitchControl
-                      id="customer-autopay-switch"
-                      checked={profile.auto_pay_enabled}
-                      disabled={updatingAutoPay}
-                      ariaDescribedBy="autopay-desc"
-                      onChange={(checked) => void handleToggleAutoPay(checked)}
-                    />
-                  </div>
-                </div>
-              </section>
+                      <VStack gap={3}>
+                        <Divider />
+                        <Switch
+                          label="Automatic Renewal (Auto-Pay)"
+                          description="Automatically renew your monthly subscription via Paystack authorization."
+                          value={profile.auto_pay_enabled}
+                          onChange={(checked) =>
+                            void handleToggleAutoPay(checked)
+                          }
+                          isLoading={updatingAutoPay}
+                          isDisabled={updatingAutoPay}
+                          labelPosition="start"
+                          labelSpacing="spread"
+                          width="100%"
+                        />
+                      </VStack>
+                    </VStack>
+                  </Card>
 
-              {/* Card 2: Connection & Premises */}
-              <section
-                aria-labelledby="connection-premises-heading"
-                className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-300">
-                        <Router className="h-4 w-4" aria-hidden="true" />
-                      </div>
-                      <h2
-                        id="connection-premises-heading"
-                        className="text-base font-semibold text-zinc-50"
-                      >
-                        Connection &amp; Premises
-                      </h2>
-                    </div>
-                  </div>
+                  {/* Card 2: Connection & Premises */}
+                  <Card padding={5} height="100%">
+                    <VStack gap={4} justify="between" height="100%">
+                      <VStack gap={4}>
+                        <HStack gap={2} vAlign="center">
+                          <Icon icon={Router} size="sm" color="secondary" />
+                          <Heading level={2}>Connection &amp; Premises</Heading>
+                        </HStack>
 
-                  <dl className="mt-5 space-y-3.5 text-sm">
-                    <div className="flex items-start justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
-                      <dt className="flex items-center gap-2 text-xs text-zinc-400">
-                        <MapPin className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-                        <span>Estate / Location</span>
-                      </dt>
-                      <dd className="text-right font-medium text-zinc-100">
-                        {profile.location_name ?? "—"}
-                      </dd>
-                    </div>
+                        <Divider />
 
-                    <div className="flex items-start justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
-                      <dt className="text-xs text-zinc-400">Street Address</dt>
-                      <dd className="max-w-xs text-right text-sm text-zinc-200">
-                        {profile.street_address ?? "—"}
-                      </dd>
-                    </div>
+                        <MetadataList>
+                          <MetadataListItem label="Estate / Location">
+                            <Text weight="medium">
+                              {profile.location_name ?? "—"}
+                            </Text>
+                          </MetadataListItem>
 
-                    <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
-                      <dt className="flex items-center gap-2 text-xs text-zinc-400">
-                        <Phone className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-                        <span>Phone Number</span>
-                      </dt>
-                      <dd className="font-mono text-sm text-zinc-200">
-                        {profile.phone || "—"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
+                          <MetadataListItem label="Street Address">
+                            <Text>{profile.street_address ?? "—"}</Text>
+                          </MetadataListItem>
 
-                {/* PPPoE Username Block with One-Click Copy */}
-                <div className="mt-6 rounded-lg border border-zinc-800 bg-zinc-950 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-medium text-zinc-400">PPPoE Username</p>
-                      <p className="mt-1 break-all font-mono text-sm font-semibold text-emerald-400">
-                        {profile.pppoe_username}
-                      </p>
-                    </div>
-                    <CopyButton
-                      value={profile.pppoe_username}
-                      label="Copy"
-                      onCopied={() =>
-                        toast.success(
-                          "PPPoE username copied",
-                          `${profile.pppoe_username} copied to clipboard.`
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              </section>
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
+                          <MetadataListItem label="Phone Number">
+                            <Text type="code" hasTabularNumbers>
+                              {profile.phone || "—"}
+                            </Text>
+                          </MetadataListItem>
+                        </MetadataList>
+                      </VStack>
+
+                      <VStack gap={2}>
+                        <Divider />
+                        <Text type="label" color="secondary">
+                          PPPoE Username
+                        </Text>
+                        <CodeBlock
+                          code={profile.pppoe_username}
+                          hasLanguageLabel={false}
+                          hasCopyButton
+                          size="sm"
+                          width="100%"
+                          onCopy={() =>
+                            toast.success(
+                              "PPPoE username copied",
+                              `${profile.pppoe_username} copied to clipboard.`
+                            )
+                          }
+                        />
+                      </VStack>
+                    </VStack>
+                  </Card>
+                </Grid>
+              </VStack>
+            </LayoutContent>
+          }
+        />
+      )}
+    </PublicShell>
   );
 }

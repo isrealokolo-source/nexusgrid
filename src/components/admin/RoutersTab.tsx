@@ -1,22 +1,31 @@
 "use client";
 
-import React, { useId, useState } from "react";
-import {
-  Download,
-  FileCode2,
-  Loader2,
-  Plus,
-  Router,
-  Trash2,
-} from "lucide-react";
+import React, { useCallback, useMemo, useState } from "react";
+import { Download, FileCode2, Plus, Router, Trash2 } from "lucide-react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Toolbar } from "@astryxdesign/core/Toolbar";
+import { VStack } from "@astryxdesign/core/VStack";
 import { adminApi } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { AdminRouter } from "@/types/api";
-import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { CopyButton } from "@/components/ui/CopyButton";
-import { Modal } from "@/components/ui/Modal";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -26,15 +35,16 @@ interface RoutersTabProps {
   onRefresh: () => Promise<void> | void;
 }
 
+type RouterRow = AdminRouter & Record<string, unknown>;
+
 export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
   const toast = useToast();
-  const captionId = useId();
 
   // Add Router Modal state
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState("");
   const [ipAddress, setIpAddress] = useState("");
-  const [apiPort, setApiPort] = useState("443");
+  const [apiPort, setApiPort] = useState<number>(443);
   const [apiUsername, setApiUsername] = useState("nexusgrid_api");
   const [radiusSecret, setRadiusSecret] = useState("");
   const [apiPassword, setApiPassword] = useState("");
@@ -54,7 +64,7 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
   const resetAddForm = () => {
     setName("");
     setIpAddress("");
-    setApiPort("443");
+    setApiPort(443);
     setApiUsername("nexusgrid_api");
     setRadiusSecret("");
     setApiPassword("");
@@ -66,7 +76,9 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
     if (creating) return;
 
     if (!name.trim()) {
-      setFormError("Enter a router hostname/identifier (e.g. Lummi-CCR2004-01).");
+      setFormError(
+        "Enter a router hostname/identifier (e.g. Lummi-CCR2004-01)."
+      );
       return;
     }
     if (!ipAddress.trim()) {
@@ -74,8 +86,8 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
       return;
     }
 
-    const parsedPort = apiPort.trim() ? Number(apiPort.trim()) : 443;
-    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+    const parsedPort = Number.isInteger(apiPort) ? apiPort : 443;
+    if (parsedPort < 1 || parsedPort > 65535) {
       setFormError("API port must be a valid TCP port between 1 and 65535.");
       return;
     }
@@ -100,14 +112,15 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
       );
       await onRefresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to register router.";
+      const msg =
+        err instanceof Error ? err.message : "Failed to register router.";
       setFormError(msg);
     } finally {
       setCreating(false);
     }
   };
 
-  const handleOpenScript = async (router: AdminRouter) => {
+  const handleOpenScript = useCallback(async (router: AdminRouter) => {
     setScriptRouter(router);
     setScriptContent("");
     setScriptError(null);
@@ -125,7 +138,7 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
     } finally {
       setScriptLoading(false);
     }
-  };
+  }, []);
 
   const handleDownloadRsc = () => {
     if (!scriptRouter || !scriptContent) return;
@@ -135,7 +148,9 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
       .replace(/^-+|-+$/g, "");
     const filename = `${slug || `router-${scriptRouter.id}`}-routeros-v7.rsc`;
 
-    const blob = new Blob([scriptContent], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([scriptContent], {
+      type: "text/plain;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -155,10 +170,14 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
     try {
       await adminApi.deleteRouter(target.id);
       setDeleteTarget(null);
-      toast.success("Router deleted", `${target.name} removed from NOC inventory.`);
+      toast.success(
+        "Router deleted",
+        `${target.name} removed from NOC inventory.`
+      );
       await onRefresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not delete router.";
+      const msg =
+        err instanceof Error ? err.message : "Could not delete router.";
       setDeleteTarget(null);
       toast.error("Delete failed", msg);
     } finally {
@@ -166,356 +185,342 @@ export function RoutersTab({ routers, loading, onRefresh }: RoutersTabProps) {
     }
   };
 
+  const columns: TableColumn<RouterRow>[] = useMemo(
+    () => [
+      {
+        key: "name",
+        header: "Router Name",
+        renderCell: (router) => (
+          <VStack gap={0.5}>
+            <Text weight="semibold">{router.name}</Text>
+            <Text type="code" color="secondary">
+              user: {router.api_username}
+            </Text>
+          </VStack>
+        ),
+      },
+      {
+        key: "ip_address",
+        header: "IP Address",
+        renderCell: (router) => <Code>{router.ip_address}</Code>,
+      },
+      {
+        key: "api_port",
+        header: "API Port",
+        renderCell: (router) => <Code>{String(router.api_port)}</Code>,
+      },
+      {
+        key: "status",
+        header: "Status",
+        renderCell: (router) => <StatusBadge status={router.status} />,
+      },
+      {
+        key: "last_seen",
+        header: "Last Seen",
+        renderCell: (router) => (
+          <Text hasTabularNumbers color="secondary">
+            {formatDateTime(router.last_seen)}
+          </Text>
+        ),
+      },
+      {
+        key: "actions",
+        header: "Actions",
+        align: "end",
+        renderCell: (router) => (
+          <HStack gap={2} justify="end" vAlign="center" wrap="wrap">
+            <Button
+              label="RouterOS Script"
+              size="sm"
+              variant="secondary"
+              icon={<FileCode2 size={14} />}
+              onClick={() => void handleOpenScript(router)}
+            />
+            <Button
+              label="Delete"
+              size="sm"
+              variant="destructive"
+              icon={<Trash2 size={14} />}
+              onClick={() => setDeleteTarget(router)}
+            />
+          </HStack>
+        ),
+      },
+    ],
+    [handleOpenScript]
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-base font-semibold text-zinc-50">MikroTik NAS Routers</h2>
-          <p className="text-xs text-zinc-400">
-            Manage core/edge MikroTik routers, RADIUS peering, and RouterOS v7 bootstrap scripts.
-          </p>
-        </div>
+    <VStack gap={4}>
+      <Toolbar
+        label="MikroTik router actions"
+        startContent={
+          <VStack gap={0.5}>
+            <Heading level={2}>MikroTik NAS Routers</Heading>
+            <Text type="supporting" color="secondary">
+              Manage core/edge MikroTik routers, RADIUS peering, and RouterOS v7
+              bootstrap scripts.
+            </Text>
+          </VStack>
+        }
+        endContent={
+          <Button
+            label="Add Router"
+            variant="primary"
+            size="sm"
+            icon={<Plus size={15} />}
+            onClick={() => {
+              resetAddForm();
+              setAddOpen(true);
+            }}
+          />
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => {
-            resetAddForm();
-            setAddOpen(true);
-          }}
-          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 sm:text-sm"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Router</span>
-        </button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+      <Card padding={0}>
         {loading ? (
-          <div className="space-y-3 p-5">
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : routers.length === 0 ? (
-          <div className="p-10 text-center">
-            <Router className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
-            <p className="mt-3 text-sm font-medium text-zinc-200">
-              No MikroTik routers registered
-            </p>
-            <p className="mt-1 text-xs text-zinc-400">
-              Add an edge router to generate its RouterOS v7 RADIUS &amp; REST API configuration script.
-            </p>
-          </div>
+          <VStack gap={2} padding={4}>
+            <Skeleton height={44} radius={2} index={0} />
+            <Skeleton height={50} radius={2} index={1} />
+            <Skeleton height={50} radius={2} index={2} />
+          </VStack>
         ) : (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-labelledby={captionId}
-            className="table-wrapper"
+          <ScrollableArea
+            label="Managed MikroTik Routers"
+            axis="inline"
+            width="100%"
           >
-            <table className="ng-table text-left text-sm">
-              <caption id={captionId} className="visually-hidden">
-                Managed MikroTik Routers
-              </caption>
-              <thead className="border-b border-zinc-800 bg-zinc-950 text-xs font-medium uppercase tracking-wider text-zinc-400">
-                <tr>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Router Name
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    IP Address
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    API Port
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Status
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Last Seen
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3 text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {routers.map((router) => (
-                  <tr key={router.id} className="transition-colors hover:bg-zinc-800/40">
-                    <th scope="row" className="px-4 py-3.5 text-left font-normal">
-                      <p className="font-medium text-zinc-50">{router.name}</p>
-                      <p className="mt-0.5 font-mono text-xs text-zinc-500">
-                        user: {router.api_username}
-                      </p>
-                    </th>
-
-                    <td data-col-label="IP Address" className="px-4 py-3.5">
-                      <span className="rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-xs text-zinc-200">
-                        {router.ip_address}
-                      </span>
-                    </td>
-
-                    <td
-                      data-col-label="API Port"
-                      className="px-4 py-3.5 font-mono text-xs text-zinc-300"
-                    >
-                      {router.api_port}
-                    </td>
-
-                    <td data-col-label="Status" className="px-4 py-3.5">
-                      <StatusBadge status={router.status} />
-                    </td>
-
-                    <td
-                      data-col-label="Last Seen"
-                      className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-zinc-400"
-                    >
-                      {formatDateTime(router.last_seen)}
-                    </td>
-
-                    <td data-col-label="Actions" className="px-4 py-3.5 text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenScript(router)}
-                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-                        >
-                          <FileCode2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                          <span>RouterOS Script</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(router)}
-                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+            <Table
+              data={routers as RouterRow[]}
+              columns={columns}
+              idKey="id"
+              hasHover
+              density="balanced"
+              verticalAlign="middle"
+              emptyState={
+                <EmptyState
+                  isCompact
+                  icon={<Router size={24} />}
+                  title="No MikroTik routers registered"
+                  description="Add an edge router to generate its RouterOS v7 RADIUS & REST API configuration script."
+                />
+              }
+            />
+          </ScrollableArea>
         )}
-      </div>
+      </Card>
 
-      {/* Add Router Modal */}
-      <Modal
-        open={addOpen}
-        onClose={() => {
-          if (!creating) setAddOpen(false);
+      {/* Add Router Dialog */}
+      <Dialog
+        isOpen={addOpen}
+        onOpenChange={(open) => {
+          if (!creating) setAddOpen(open);
         }}
-        title="Add MikroTik Router"
-        description="Register a RouterOS v7 NAS device. Secrets left blank are auto-generated securely by the backend."
-        maxWidthClass="max-w-lg"
-        preventClose={creating}
+        width={520}
+        purpose={creating ? "required" : "form"}
+        padding={5}
       >
-        <form method="post" onSubmit={(e) => void handleCreateRouter(e)} className="space-y-4">
+        <DialogHeader
+          title="Add MikroTik Router"
+          subtitle="Register a RouterOS v7 NAS device. Secrets left blank are auto-generated securely by the backend."
+          onOpenChange={creating ? undefined : setAddOpen}
+        />
+
+        <VStack gap={4} paddingBlockStart={4}>
           {formError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300"
-            >
-              {formError}
-            </div>
+            <Banner
+              status="error"
+              title="Validation error"
+              description={formError}
+              collapsible={false}
+            />
           ) : null}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="router-name" className="text-sm font-medium text-zinc-200">
-                Router Name <span aria-hidden="true" className="text-rose-400">*</span>
-              </label>
-              <input
-                id="router-name"
-                name="name"
-                type="text"
-                autoFocus
-                required
-                spellCheck={false}
-                autoCorrect="off"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Lummi-CCR2004-01"
-                className="ng-input min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
+          <form method="post" onSubmit={(e) => void handleCreateRouter(e)}>
+            <FormLayout>
+              <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                <TextInput
+                  label="Router Name"
+                  htmlName="name"
+                  isRequired
+                  hasAutoFocus
+                  hasSpellCheck={false}
+                  hasAutoCorrect={false}
+                  value={name}
+                  onChange={setName}
+                  placeholder="Lummi-CCR2004-01"
+                  width="100%"
+                />
+
+                <TextInput
+                  label="IP Address"
+                  htmlName="ip_address"
+                  isRequired
+                  hasSpellCheck={false}
+                  hasAutoCorrect={false}
+                  autoCapitalize="none"
+                  value={ipAddress}
+                  onChange={setIpAddress}
+                  placeholder="10.10.10.2"
+                  width="100%"
+                />
+              </Grid>
+
+              <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                <NumberInput
+                  label="API Port"
+                  htmlName="api_port"
+                  value={apiPort}
+                  onChange={setApiPort}
+                  min={1}
+                  max={65535}
+                  isIntegerOnly
+                  isWheelEnabled={false}
+                  width="100%"
+                />
+
+                <TextInput
+                  label="API Username"
+                  htmlName="api_username"
+                  hasSpellCheck={false}
+                  hasAutoCorrect={false}
+                  autoCapitalize="none"
+                  value={apiUsername}
+                  onChange={setApiUsername}
+                  placeholder="nexusgrid_api"
+                  width="100%"
+                />
+              </Grid>
+
+              <PasswordInput
+                label="RADIUS Secret"
+                isOptional
+                htmlName="radius_secret"
+                autoComplete="new-password"
+                value={radiusSecret}
+                onChange={setRadiusSecret}
+                placeholder="Leave blank to auto-generate"
               />
-            </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="router-ip" className="text-sm font-medium text-zinc-200">
-                IP Address <span aria-hidden="true" className="text-rose-400">*</span>
-              </label>
-              <input
-                id="router-ip"
-                name="ip_address"
-                type="text"
-                required
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
-                value={ipAddress}
-                onChange={(e) => setIpAddress(e.target.value)}
-                placeholder="10.10.10.2"
-                className="ng-input min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 font-mono text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
+              <PasswordInput
+                label="API Password"
+                isOptional
+                htmlName="api_password"
+                autoComplete="new-password"
+                value={apiPassword}
+                onChange={setApiPassword}
+                placeholder="Leave blank to auto-generate"
               />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="router-port" className="text-sm font-medium text-zinc-200">
-                API Port
-              </label>
-              <input
-                id="router-port"
-                name="api_port"
-                type="text"
-                inputMode="numeric"
-                value={apiPort}
-                onChange={(e) => setApiPort(e.target.value)}
-                placeholder="443"
-                className="ng-input min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 font-mono text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-              />
-            </div>
+              <HStack justify="end" gap={2} paddingBlockStart={2}>
+                <Button
+                  label="Cancel"
+                  variant="secondary"
+                  isDisabled={creating}
+                  onClick={() => setAddOpen(false)}
+                />
+                <Button
+                  type="submit"
+                  label="Add Router"
+                  variant="primary"
+                  isLoading={creating}
+                />
+              </HStack>
+            </FormLayout>
+          </form>
+        </VStack>
+      </Dialog>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="router-user" className="text-sm font-medium text-zinc-200">
-                API Username
-              </label>
-              <input
-                id="router-user"
-                name="api_username"
-                type="text"
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
-                value={apiUsername}
-                onChange={(e) => setApiUsername(e.target.value)}
-                placeholder="nexusgrid_api"
-                className="ng-input min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 font-mono text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-              />
-            </div>
-          </div>
-
-          <PasswordInput
-            id="router-radius-secret"
-            name="radius_secret"
-            label="RADIUS Secret (Optional)"
-            autoComplete="new-password"
-            value={radiusSecret}
-            onChange={(e) => setRadiusSecret(e.target.value)}
-            placeholder="Leave blank to auto-generate"
-          />
-
-          <PasswordInput
-            id="router-api-password"
-            name="api_password"
-            label="API Password (Optional)"
-            autoComplete="new-password"
-            value={apiPassword}
-            onChange={(e) => setApiPassword(e.target.value)}
-            placeholder="Leave blank to auto-generate"
-          />
-
-          <div className="flex items-center justify-end gap-2.5 border-t border-zinc-800 pt-4">
-            <button
-              type="button"
-              disabled={creating}
-              onClick={() => setAddOpen(false)}
-              className="min-h-[40px] rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              <span>Add Router</span>
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* RouterOS v7 Provisioning Script Modal */}
-      <Modal
-        open={Boolean(scriptRouter)}
-        onClose={() => setScriptRouter(null)}
-        title={
-          scriptRouter
-            ? `RouterOS v7 Script — ${scriptRouter.name}`
-            : "RouterOS v7 Provisioning Script"
-        }
-        description={
-          scriptRouter
-            ? `Paste into MikroTik Terminal or import as .rsc on ${scriptRouter.ip_address}.`
-            : undefined
-        }
-        maxWidthClass="max-w-3xl"
-      >
-        <div className="space-y-4">
-          {scriptLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-72 w-full" />
-            </div>
-          ) : scriptError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-300"
-            >
-              {scriptError}
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs text-zinc-400">
-                  Target: RouterOS v7.x · PPPoE + FreeRADIUS CoA + REST API
-                </span>
-                <div className="flex items-center gap-2">
-                  <CopyButton value={scriptContent} label="Copy Script" />
-                  <button
-                    type="button"
-                    onClick={handleDownloadRsc}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-                  >
-                    <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    <span>Download .rsc</span>
-                  </button>
-                </div>
-              </div>
-
-              <pre
-                tabIndex={0}
-                className="max-h-[55svh] overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200"
-              >
-                <code>{scriptContent}</code>
-              </pre>
-            </>
-          )}
-        </div>
-      </Modal>
-
-      {/* Delete Router Confirmation Modal */}
-      <ConfirmModal
-        open={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleting) setDeleteTarget(null);
+      {/* RouterOS v7 Provisioning Script Dialog */}
+      <Dialog
+        isOpen={Boolean(scriptRouter)}
+        onOpenChange={(open) => {
+          if (!open) setScriptRouter(null);
         }}
-        onConfirm={handleConfirmDelete}
+        width={760}
+        purpose="info"
+        padding={5}
+      >
+        <DialogHeader
+          title={
+            scriptRouter
+              ? `RouterOS v7 Script — ${scriptRouter.name}`
+              : "RouterOS v7 Provisioning Script"
+          }
+          subtitle={
+            scriptRouter
+              ? `Paste into MikroTik Terminal or import as .rsc on ${scriptRouter.ip_address}.`
+              : undefined
+          }
+          onOpenChange={(open) => {
+            if (!open) setScriptRouter(null);
+          }}
+        />
+
+        <VStack gap={3} paddingBlockStart={4}>
+          {scriptLoading ? (
+            <VStack gap={2}>
+              <Skeleton width={220} height={24} radius={2} index={0} />
+              <Skeleton height={300} radius={2} index={1} />
+            </VStack>
+          ) : scriptError ? (
+            <Banner
+              status="error"
+              title="Could not load RouterOS script"
+              description={scriptError}
+              collapsible={false}
+            />
+          ) : (
+            <CodeBlock
+              code={scriptContent}
+              title={
+                scriptRouter
+                  ? `${scriptRouter.name}-routeros-v7.rsc`
+                  : "routeros-v7.rsc"
+              }
+              hasLanguageLabel={false}
+              hasLineNumbers
+              hasCopyButton
+              maxHeight="55dvh"
+              size="sm"
+              width="100%"
+              onCopy={() =>
+                toast.success(
+                  "Script copied",
+                  "RouterOS v7 provisioning script copied to clipboard."
+                )
+              }
+              endContent={
+                <Button
+                  label="Download .rsc"
+                  size="sm"
+                  variant="secondary"
+                  icon={<Download size={14} />}
+                  onClick={handleDownloadRsc}
+                />
+              }
+            />
+          )}
+        </VStack>
+      </Dialog>
+
+      {/* Delete Router AlertDialog */}
+      <AlertDialog
+        isOpen={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
         title="Delete MikroTik Router?"
         description={
           deleteTarget
             ? `Permanently delete ${deleteTarget.name} (${deleteTarget.ip_address}) from Nexusgrid NOC? Estates linked to this router will need to be reassigned.`
             : ""
         }
-        confirmLabel="Delete Router"
-        variant="destructive"
-        loading={deleting}
+        actionLabel="Delete Router"
+        actionVariant="destructive"
+        isActionLoading={deleting}
+        onAction={() => void handleConfirmDelete()}
       />
-    </div>
+    </VStack>
   );
 }

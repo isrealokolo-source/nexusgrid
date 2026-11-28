@@ -1,0 +1,126 @@
+{
+  "name": "nexusgrid",
+  "like": "neutral",
+  "mode": "dark-only",
+  "settings": [
+    {
+      "thing": "surfaces",
+      "value": "outlined",
+      "source": "dial"
+    },
+    {
+      "thing": "accent",
+      "value": "#10b981",
+      "source": "dial"
+    },
+    {
+      "thing": "neutral",
+      "value": "#71717a",
+      "source": "dial"
+    },
+    {
+      "thing": "success",
+      "value": "#10b981",
+      "source": "dial"
+    },
+    {
+      "thing": "warning",
+      "value": "#f59e0b",
+      "source": "dial"
+    },
+    {
+      "thing": "danger",
+      "value": "#f43f5e",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "6px",
+      "source": "dial"
+    },
+    {
+      "thing": "headings",
+      "value": "semibold",
+      "source": "dial",
+      "axis": "weight"
+    },
+    {
+      "thing": "headings",
+      "value": "tight",
+      "source": "dial",
+      "axis": "tracking"
+    },
+    {
+      "thing": "spacing",
+      "value": "medium",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#09090b",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-surface",
+      "value": "#111114",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-card",
+      "value": "#16161a",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-popover",
+      "value": "#1c1c21",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-muted",
+      "value": "#121216",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-border",
+      "value": "#27272a",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-border-emphasized",
+      "value": "#3f3f46",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "background-color",
+      "value": "var(--color-accent-muted)",
+      "source": "property",
+      "on": "side-nav-item",
+      "state": "selected"
+    },
+    {
+      "thing": "--color-background-error-inverted",
+      "value": "#f43f5e",
+      "source": "token",
+      "on": "toast",
+      "when": "type:error",
+      "mode": "dark"
+    },
+    {
+      "thing": "color",
+      "value": "#09090b",
+      "source": "property",
+      "on": "toast",
+      "when": "type:error",
+      "mode": "dark"
+    }
+  ],
+  "lifted": [],
+  "palette": "83a0d39577f49a97752e2da7137429e6c52b2949a7d0d68af63ed05b00f5b6a0"
+}

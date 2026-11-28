@@ -2,19 +2,21 @@
 
 import React, { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 
 interface CopyButtonProps {
   value: string;
   label?: string;
+  iconOnly?: boolean;
   onCopied?: () => void;
-  className?: string;
 }
 
 export function CopyButton({
   value,
   label = "Copy",
+  iconOnly = false,
   onCopied,
-  className = "",
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
@@ -25,11 +27,9 @@ export function CopyButton({
       onCopied?.();
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback textarea copy
       const el = document.createElement("textarea");
       el.value = value;
-      el.style.position = "fixed";
-      el.style.opacity = "0";
+      el.setAttribute("readonly", "");
       document.body.appendChild(el);
       el.select();
       document.execCommand("copy");
@@ -40,24 +40,26 @@ export function CopyButton({
     }
   };
 
+  if (iconOnly) {
+    return (
+      <IconButton
+        size="sm"
+        variant="ghost"
+        label={copied ? "Copied to clipboard" : `${label} to clipboard`}
+        tooltip={copied ? "Copied" : label}
+        icon={copied ? <Check size={14} /> : <Copy size={14} />}
+        onClick={() => void handleCopy()}
+      />
+    );
+  }
+
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
+      variant="secondary"
+      label={copied ? "Copied" : label}
+      icon={copied ? <Check size={14} /> : <Copy size={14} />}
       onClick={() => void handleCopy()}
-      aria-label={copied ? "Copied to clipboard" : `${label} to clipboard`}
-      className={`inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${className}`}
-    >
-      {copied ? (
-        <>
-          <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-          <span className="text-emerald-400">Copied</span>
-        </>
-      ) : (
-        <>
-          <Copy className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-          <span>{label}</span>
-        </>
-      )}
-    </button>
+    />
   );
 }

@@ -1,8 +1,10 @@
+import "./layers.css";
+import "./globals.css";
+
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import "./globals.css";
-import { ToastProvider } from "@/components/ui/ToastProvider";
+import { AppProviders } from "@/components/AppProviders";
 
 export const metadata: Metadata = {
   title: {
@@ -21,10 +23,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="dark"
       className={`dark ${GeistSans.variable} ${GeistMono.variable}`}
     >
-      <body className="min-h-screen bg-zinc-950 font-sans text-zinc-50 selection:bg-emerald-500/20 selection:text-emerald-300">
-        <ToastProvider>{children}</ToastProvider>
+      <body className="min-h-screen font-sans">
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

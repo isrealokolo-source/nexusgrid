@@ -2,23 +2,41 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
   ArrowRight,
   Building2,
-  Check,
-  Loader2,
   Lock,
-  MapPin,
   RefreshCw,
   Search,
   ShieldCheck,
   Wifi,
 } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { Divider } from "@astryxdesign/core/Divider";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { Section } from "@astryxdesign/core/Section";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Step, Stepper } from "@astryxdesign/core/Stepper";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
 import { publicApi } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
 import type { Plan, PublicLocation } from "@/types/api";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -31,6 +49,14 @@ interface FieldErrors {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const HTML_NAME_TO_FIELD: Record<string, keyof FieldErrors> = {
+  full_name: "fullName",
+  email: "email",
+  phone: "phone",
+  password: "password",
+  street_address: "streetAddress",
+};
 
 export function CheckoutFlow() {
   const toast = useToast();
@@ -57,11 +83,7 @@ export function CheckoutFlow() {
 
   const step1Ref = useRef<HTMLElement | null>(null);
   const step2Ref = useRef<HTMLElement | null>(null);
-  const fullNameRef = useRef<HTMLInputElement | null>(null);
-  const emailRef = useRef<HTMLInputElement | null>(null);
-  const phoneRef = useRef<HTMLInputElement | null>(null);
-  const passwordRef = useRef<HTMLInputElement | null>(null);
-  const addressRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setLoadingCatalog(true);
@@ -75,7 +97,9 @@ export function CheckoutFlow() {
       setPlans(Array.isArray(pls) ? pls : []);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Failed to load coverage estates and fiber plans.";
+        err instanceof Error
+          ? err.message
+          : "Failed to load coverage estates and fiber plans.";
       setCatalogError(msg);
     } finally {
       setLoadingCatalog(false);
@@ -101,7 +125,10 @@ export function CheckoutFlow() {
   }, [locations, locationQuery]);
 
   const selectedLocation = useMemo(
-    () => locations.find((l) => l.id === selectedLocationId && l.status === "active") ?? null,
+    () =>
+      locations.find(
+        (l) => l.id === selectedLocationId && l.status === "active"
+      ) ?? null,
     [locations, selectedLocationId]
   );
 
@@ -124,33 +151,44 @@ export function CheckoutFlow() {
     }): FieldErrors => {
       const errors: FieldErrors = {};
       if (!values.fullName.trim()) {
-        errors.fullName = "Enter your full name as it should appear on your account.";
+        errors.fullName =
+          "Enter your full name as it should appear on your account.";
       }
       if (!values.email.trim()) {
         errors.email = "Enter an email address in the format you@example.com.";
       } else if (!EMAIL_REGEX.test(values.email.trim())) {
-        errors.email = "Enter a valid email address in the format you@example.com.";
+        errors.email =
+          "Enter a valid email address in the format you@example.com.";
       }
       const digitsOnly = values.phone.replace(/[^\d+]/g, "");
       if (!values.phone.trim()) {
         errors.phone = "Enter a Nigerian phone number (e.g. 0801 234 5678).";
       } else if (digitsOnly.replace(/\D/g, "").length < 10) {
-        errors.phone = "Phone number must contain at least 10 digits (e.g. 0801 234 5678).";
+        errors.phone =
+          "Phone number must contain at least 10 digits (e.g. 0801 234 5678).";
       }
       if (!values.password) {
-        errors.password = "Create a portal password of at least 8 characters.";
+        errors.password =
+          "Create a portal password of at least 8 characters.";
       } else if (values.password.length < 8) {
-        errors.password = "Portal password must be at least 8 characters long.";
+        errors.password =
+          "Portal password must be at least 8 characters long.";
       }
       if (!values.streetAddress.trim()) {
-        errors.streetAddress = "Enter your house, flat, or street address for installation.";
+        errors.streetAddress =
+          "Enter your house, flat, or street address for installation.";
       }
       return errors;
     },
     []
   );
 
-  const handleBlur = (field: keyof FieldErrors) => {
+  const handleFormBlur = (e: React.FocusEvent<HTMLFormElement>) => {
+    const htmlName =
+      e.target instanceof HTMLInputElement ? e.target.name : undefined;
+    const field = htmlName ? HTML_NAME_TO_FIELD[htmlName] : undefined;
+    if (!field) return;
+
     setTouched((prev) => ({ ...prev, [field]: true }));
     const nextErrors = validateFields({
       fullName,
@@ -176,6 +214,27 @@ export function CheckoutFlow() {
     }
   };
 
+  const focusFirstInvalidControl = (errors: FieldErrors) => {
+    const form = formRef.current;
+    if (!form) return;
+    const targetName = errors.fullName
+      ? "full_name"
+      : errors.email
+      ? "email"
+      : errors.phone
+      ? "phone"
+      : errors.password
+      ? "password"
+      : errors.streetAddress
+      ? "street_address"
+      : null;
+    if (!targetName) return;
+    const el = form.elements.namedItem(targetName);
+    if (el instanceof HTMLElement) {
+      el.focus();
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
@@ -183,7 +242,8 @@ export function CheckoutFlow() {
     setSelectionError(null);
 
     if (!selectedLocation) {
-      const msg = "Select an active estate in Step 1 before proceeding to checkout.";
+      const msg =
+        "Select an active estate in Step 1 before proceeding to checkout.";
       setSelectionError(msg);
       toast.error("Estate required", msg);
       step1Ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -191,7 +251,8 @@ export function CheckoutFlow() {
     }
 
     if (!selectedPlan) {
-      const msg = "Select an NFiber speed plan in Step 2 before proceeding to checkout.";
+      const msg =
+        "Select an NFiber speed plan in Step 2 before proceeding to checkout.";
       setSelectionError(msg);
       toast.error("Plan required", msg);
       step2Ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -216,11 +277,7 @@ export function CheckoutFlow() {
     setFieldErrors(errors);
 
     if (Object.keys(errors).length > 0) {
-      if (errors.fullName) fullNameRef.current?.focus();
-      else if (errors.email) emailRef.current?.focus();
-      else if (errors.phone) phoneRef.current?.focus();
-      else if (errors.password) passwordRef.current?.focus();
-      else if (errors.streetAddress) addressRef.current?.focus();
+      focusFirstInvalidControl(errors);
       return;
     }
 
@@ -255,670 +312,639 @@ export function CheckoutFlow() {
     }
   };
 
-  const currentStep = !selectedLocation ? 1 : !selectedPlan ? 2 : 3;
+  const activeStepIndex = !selectedLocation ? 0 : !selectedPlan ? 1 : 2;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      {/* Page Hero */}
-      <div className="mb-8 border-b border-zinc-800 pb-8">
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
-          <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Abuja Metro Fiber &amp; Fixed Wireless Network</span>
-        </div>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">
-          Subscribe to Nexusgrid NFiber
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-          Dedicated FTTH and enterprise-grade access engineered for estates across Abuja.
-          Check coverage in your estate, choose a speed profile, and schedule installation in minutes.
-        </p>
+    <Layout height="auto" contentWidth={1120} padding={6}>
+      <LayoutContent padding={0} isScrollable={false}>
+        <VStack gap={6} className="ng-checkout-container">
+          {/* Page Hero & Progress Stepper */}
+          <Section
+            variant="transparent"
+            padding={0}
+            paddingBlockEnd={5}
+            dividers={["bottom"]}
+          >
+            <VStack gap={4} hAlign="start">
+              <Token
+                size="sm"
+                color="green"
+                label="Abuja Metro Fiber & Fixed Wireless Network"
+                icon={
+                  <StatusDot
+                    variant="success"
+                    label="Network live"
+                    isPulsing
+                  />
+                }
+              />
 
-        {/* Accessible Step Progress Indicator */}
-        <nav aria-label="Subscription checkout steps" className="mt-6">
-          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
-            {[
-              { step: 1, label: "Check Estate Availability", done: Boolean(selectedLocation) },
-              { step: 2, label: "Select NFiber Plan", done: Boolean(selectedPlan) },
-              { step: 3, label: "Account & Installation", done: false },
-            ].map((item) => {
-              const isActive = currentStep === item.step;
-              return (
-                <li
-                  key={item.step}
-                  aria-current={isActive ? "step" : undefined}
-                  className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                    item.done
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                      : isActive
-                      ? "border-zinc-700 bg-zinc-900 text-zinc-50"
-                      : "border-zinc-800/80 bg-zinc-900/40 text-zinc-400"
-                  }`}
+              <VStack gap={1.5} maxWidth={680}>
+                <Heading level={1} textWrap="balance">
+                  Subscribe to Nexusgrid NFiber
+                </Heading>
+                <Text color="secondary" display="block" textWrap="pretty">
+                  Low-latency FTTH and dedicated wireless access engineered for
+                  residential estates and offices across Abuja. Confirm estate
+                  coverage, pick a speed tier, and initialize installation in
+                  minutes.
+                </Text>
+              </VStack>
+
+              <VStack width="100%" paddingBlockStart={1}>
+                <Stepper
+                  activeStep={activeStepIndex}
+                  orientation="horizontal"
+                  density="compact"
+                  label="Subscription checkout steps"
                 >
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] ${
-                      item.done
-                        ? "bg-emerald-500 text-zinc-950"
-                        : isActive
-                        ? "border border-zinc-500 bg-zinc-800 text-zinc-50"
-                        : "border border-zinc-700 text-zinc-400"
-                    }`}
-                  >
-                    {item.done ? <Check className="h-3 w-3" aria-hidden="true" /> : item.step}
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      </div>
+                  <Step
+                    step={0}
+                    label="Check Estate Availability"
+                    description={
+                      selectedLocation
+                        ? `${selectedLocation.name}, ${selectedLocation.city}`
+                        : "Select active coverage zone"
+                    }
+                    status={selectedLocation ? "success" : undefined}
+                  />
+                  <Step
+                    step={1}
+                    label="Select NFiber Plan"
+                    description={
+                      selectedPlan
+                        ? `${selectedPlan.name} · ${selectedPlan.speed_profile}`
+                        : "Choose speed profile"
+                    }
+                    status={selectedPlan ? "success" : undefined}
+                  />
+                  <Step
+                    step={2}
+                    label="Account & Installation"
+                    description="Credentials & Paystack checkout"
+                  />
+                </Stepper>
+              </VStack>
+            </VStack>
+          </Section>
 
-      {/* Catalog Error Banner */}
-      {catalogError ? (
-        <div
-          role="alert"
-          className="mb-8 flex flex-col items-start justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 sm:flex-row sm:items-center"
-        >
-          <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-medium text-rose-300">
-                Could not load live NFiber catalog
-              </p>
-              <p className="mt-0.5 text-xs text-rose-200/80">{catalogError}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadCatalog()}
-            className="inline-flex items-center gap-2 rounded-lg border border-rose-500/30 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-50 transition-colors hover:bg-zinc-800"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Retry</span>
-          </button>
-        </div>
-      ) : null}
+          {/* Live Catalog Error Banner */}
+          {catalogError ? (
+            <Banner
+              status="error"
+              title="Could not load live NFiber catalog"
+              description={catalogError}
+              collapsible={false}
+              endContent={
+                <Button
+                  label="Retry"
+                  size="sm"
+                  variant="secondary"
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => void loadCatalog()}
+                />
+              }
+            />
+          ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        {/* Left 8 Columns: 3-Step Flow */}
-        <div className="space-y-8 lg:col-span-8">
-          {/* STEP 1: Check Estate Availability */}
-          <section
-            ref={step1Ref}
-            aria-labelledby="step-1-heading"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 font-mono text-xs font-semibold text-zinc-200">
-                  1
-                </span>
-                <div>
-                  <h2 id="step-1-heading" className="text-base font-semibold text-zinc-50">
-                    Check Estate Availability
-                  </h2>
-                  <p className="text-xs text-zinc-400">
-                    Select an active estate or district to confirm fiber readiness.
-                  </p>
-                </div>
-              </div>
-              {selectedLocation ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
-                  <MapPin className="h-3 w-3" aria-hidden="true" />
-                  {selectedLocation.name}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="mt-4">
-              {loadingCatalog ? (
-                <div className="space-y-3">
-                  <Skeleton className="h-11 w-full" />
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <Skeleton className="h-16 w-full" />
-                    <Skeleton className="h-16 w-full" />
-                    <Skeleton className="h-16 w-full" />
-                    <Skeleton className="h-16 w-full" />
-                  </div>
-                </div>
-              ) : locations.length === 0 ? (
-                <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-8 text-center">
-                  <Building2 className="mx-auto h-7 w-7 text-zinc-500" aria-hidden="true" />
-                  <p className="mt-3 text-sm font-medium text-zinc-200">
-                    No estates available yet
-                  </p>
-                  <p className="mt-1 text-xs text-zinc-400">
-                    Our network engineering team has not published active coverage zones yet. Please check back soon.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <search className="mb-3">
-                    <label htmlFor="estate-search" className="visually-hidden">
-                      Search estates by name or city
-                    </label>
-                    <div className="relative">
-                      <Search
-                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="estate-search"
-                        type="search"
-                        value={locationQuery}
-                        onChange={(e) => setLocationQuery(e.target.value)}
-                        spellCheck={false}
-                        autoCorrect="off"
-                        enterKeyHint="search"
-                        placeholder="Search estate or district (e.g. Maitama, Guzape, Wuse, Gwarinpa)..."
-                        className="min-h-[44px] w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-4 text-base text-zinc-50 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-                      />
-                    </div>
-                  </search>
-
-                  {filteredLocations.length === 0 ? (
-                    <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-6 text-center">
-                      <p className="text-sm text-zinc-300">
-                        No estates match &ldquo;{locationQuery}&rdquo;.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setLocationQuery("")}
-                        className="mt-2 text-xs font-medium text-emerald-400 hover:text-emerald-300"
-                      >
-                        Clear search filter
-                      </button>
-                    </div>
-                  ) : (
-                    <div
-                      role="radiogroup"
-                      aria-labelledby="step-1-heading"
-                      className="grid max-h-80 grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2"
+          {/* Container-Aware 2-Column Checkout Grid */}
+          <VStack className="ng-checkout-grid">
+            {/* Left Column: Steps 1, 2, 3 */}
+            <VStack gap={5} width="100%">
+              {/* STEP 1: Check Estate Availability */}
+              <VStack as="section" ref={step1Ref} width="100%">
+                <Card padding={5} width="100%">
+                  <VStack gap={4}>
+                    <HStack
+                      justify="between"
+                      vAlign="center"
+                      wrap="wrap"
+                      gap={2}
                     >
-                      {filteredLocations.map((loc) => {
-                        const isSelectable = loc.status === "active";
-                        const isSelected = selectedLocationId === loc.id && isSelectable;
+                      <HStack gap={2} vAlign="center">
+                        <Code>01</Code>
+                        <VStack gap={0.5}>
+                          <Heading level={2}>Check Estate Availability</Heading>
+                          <Text type="supporting" color="secondary">
+                            Select an active estate or district to confirm fiber
+                            readiness.
+                          </Text>
+                        </VStack>
+                      </HStack>
+                      {selectedLocation ? (
+                        <StatusBadge
+                          status="active"
+                          customLabel={selectedLocation.name}
+                        />
+                      ) : null}
+                    </HStack>
 
-                        return (
-                          <button
-                            key={loc.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={isSelected}
-                            disabled={!isSelectable}
-                            onClick={() => {
-                              if (!isSelectable) return;
-                              setSelectedLocationId(loc.id);
-                              setSelectionError(null);
-                            }}
-                            className={`flex items-center justify-between gap-3 rounded-lg border p-3.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
-                              !isSelectable
-                                ? "cursor-not-allowed border-zinc-800/70 bg-zinc-950/50 opacity-60"
-                                : isSelected
-                                ? "border-emerald-500 bg-zinc-950"
-                                : "border-zinc-800 bg-zinc-950 hover:border-zinc-700 hover:bg-zinc-800/60"
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-zinc-50">
-                                {loc.name}
-                              </p>
-                              <p className="mt-0.5 truncate text-xs text-zinc-400">
-                                {loc.city}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <StatusBadge
-                                status={loc.status}
-                                customLabel={
-                                  loc.status === "full"
-                                    ? "At Capacity"
-                                    : loc.status === "coming_soon"
-                                    ? "Coming Soon"
-                                    : "Active"
-                                }
+                    <Divider />
+
+                    {loadingCatalog ? (
+                      <VStack gap={3}>
+                        <Skeleton height={40} radius={2} index={0} />
+                        <Grid columns={{ minWidth: 230, max: 2 }} gap={2}>
+                          <Skeleton height={68} radius={2} index={1} />
+                          <Skeleton height={68} radius={2} index={2} />
+                          <Skeleton height={68} radius={2} index={3} />
+                          <Skeleton height={68} radius={2} index={4} />
+                        </Grid>
+                      </VStack>
+                    ) : locations.length === 0 ? (
+                      <EmptyState
+                        isCompact
+                        icon={<Building2 size={24} />}
+                        title="No estates available yet"
+                        description="Our network engineering team has not published active coverage zones yet. Please check back soon."
+                      />
+                    ) : (
+                      <VStack gap={3}>
+                        <VStack as="search" width="100%">
+                          <TextInput
+                            type="search"
+                            label="Search estates by name or city"
+                            isLabelHidden
+                            value={locationQuery}
+                            onChange={setLocationQuery}
+                            hasClear
+                            startIcon={<Search size={16} />}
+                            hasSpellCheck={false}
+                            hasAutoCorrect={false}
+                            enterKeyHint="search"
+                            placeholder="Search estate or district (e.g. Maitama, Guzape, Wuse, Gwarinpa)..."
+                            width="100%"
+                          />
+                        </VStack>
+
+                        {filteredLocations.length === 0 ? (
+                          <EmptyState
+                            isCompact
+                            title={`No estates match "${locationQuery}"`}
+                            description="Try searching another Abuja estate or clear the search filter."
+                            actions={
+                              <Button
+                                label="Clear search filter"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setLocationQuery("")}
                               />
-                              {isSelected ? (
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-zinc-950">
-                                  <Check className="h-3 w-3" aria-hidden="true" />
-                                </span>
-                              ) : null}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </section>
-
-          {/* STEP 2: Select NFiber Plan */}
-          <section
-            ref={step2Ref}
-            aria-labelledby="step-2-heading"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 font-mono text-xs font-semibold text-zinc-200">
-                  2
-                </span>
-                <div>
-                  <h2 id="step-2-heading" className="text-base font-semibold text-zinc-50">
-                    Select NFiber Plan
-                  </h2>
-                  <p className="text-xs text-zinc-400">
-                    Unlimited data with unthrottled Abuja metro routing.
-                  </p>
-                </div>
-              </div>
-              {selectedPlan ? (
-                <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-400">
-                  {selectedPlan.speed_profile}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="mt-4">
-              {loadingCatalog ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Skeleton className="h-36 w-full" />
-                  <Skeleton className="h-36 w-full" />
-                  <Skeleton className="h-36 w-full" />
-                  <Skeleton className="h-36 w-full" />
-                </div>
-              ) : plans.length === 0 ? (
-                <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-8 text-center">
-                  <Wifi className="mx-auto h-7 w-7 text-zinc-500" aria-hidden="true" />
-                  <p className="mt-3 text-sm font-medium text-zinc-200">
-                    No subscription plans published
-                  </p>
-                  <p className="mt-1 text-xs text-zinc-400">
-                    Plans will appear here once configured by Nexusgrid billing operations.
-                  </p>
-                </div>
-              ) : (
-                <div
-                  role="radiogroup"
-                  aria-labelledby="step-2-heading"
-                  className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-                >
-                  {plans.map((plan) => {
-                    const isSelected = selectedPlanId === plan.id;
-                    return (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        onClick={() => {
-                          setSelectedPlanId(plan.id);
-                          setSelectionError(null);
-                        }}
-                        className={`group relative flex flex-col justify-between rounded-xl border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
-                          isSelected
-                            ? "border-emerald-500 bg-zinc-950"
-                            : "border-zinc-800 bg-zinc-950 hover:border-zinc-700 hover:bg-zinc-800/50"
-                        }`}
-                      >
-                        <div className="flex w-full items-start justify-between gap-3">
-                          <div>
-                            <p className="text-base font-semibold text-zinc-50">
-                              {plan.name}
-                            </p>
-                            <span className="mt-1.5 inline-block rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-xs text-emerald-400">
-                              {plan.speed_profile}
-                            </span>
-                          </div>
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                              isSelected
-                                ? "border-emerald-500 bg-emerald-500 text-zinc-950"
-                                : "border-zinc-700 bg-zinc-900 text-transparent"
-                            }`}
-                            aria-hidden="true"
+                            }
+                          />
+                        ) : (
+                          <ScrollableArea
+                            label="Coverage estates"
+                            axis="block"
+                            overscroll="contain"
+                            width="100%"
+                            height={
+                              filteredLocations.length > 6 ? 310 : undefined
+                            }
                           >
-                            <Check className="h-3 w-3" />
-                          </span>
-                        </div>
+                            <Grid
+                              columns={{ minWidth: 230, max: 2 }}
+                              gap={2}
+                            >
+                              {filteredLocations.map((loc) => {
+                                const isSelectable = loc.status === "active";
+                                const isSelected =
+                                  selectedLocationId === loc.id && isSelectable;
 
-                        <div className="mt-5 border-t border-zinc-800/80 pt-3">
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-xl font-semibold tracking-tight text-zinc-50">
-                              {formatNaira(plan.monthly_price_kobo)}
-                            </span>
-                            <span className="text-xs text-zinc-400">/ mo</span>
-                          </div>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            + {formatNaira(plan.install_fee_kobo)} install
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
+                                return (
+                                  <SelectableCard
+                                    key={loc.id}
+                                    label={`${loc.name}, ${loc.city}`}
+                                    isSelected={isSelected}
+                                    isDisabled={!isSelectable}
+                                    variant={isSelectable ? "default" : "muted"}
+                                    padding={3}
+                                    onChange={() => {
+                                      if (!isSelectable) return;
+                                      setSelectedLocationId(loc.id);
+                                      setSelectionError(null);
+                                    }}
+                                  >
+                                    <HStack
+                                      justify="between"
+                                      vAlign="center"
+                                      gap={2}
+                                    >
+                                      <VStack gap={0.5}>
+                                        <Text weight="semibold" maxLines={1}>
+                                          {loc.name}
+                                        </Text>
+                                        <Text
+                                          type="supporting"
+                                          color="secondary"
+                                          maxLines={1}
+                                        >
+                                          {loc.city}
+                                        </Text>
+                                      </VStack>
+                                      <StatusBadge
+                                        status={loc.status}
+                                        customLabel={
+                                          loc.status === "full"
+                                            ? "At Capacity"
+                                            : loc.status === "coming_soon"
+                                            ? "Coming Soon"
+                                            : "Active"
+                                        }
+                                      />
+                                    </HStack>
+                                  </SelectableCard>
+                                );
+                              })}
+                            </Grid>
+                          </ScrollableArea>
+                        )}
+                      </VStack>
+                    )}
+                  </VStack>
+                </Card>
+              </VStack>
 
-          {/* STEP 3: Account & Installation Details */}
-          <section
-            aria-labelledby="step-3-heading"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6"
-          >
-            <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-4">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 font-mono text-xs font-semibold text-zinc-200">
-                3
-              </span>
-              <div>
-                <h2 id="step-3-heading" className="text-base font-semibold text-zinc-50">
-                  Account &amp; Installation Details
-                </h2>
-                <p className="text-xs text-zinc-400">
-                  Create your self-service credentials and specify your installation premises.
-                </p>
-              </div>
-            </div>
+              {/* STEP 2: Select NFiber Plan */}
+              <VStack as="section" ref={step2Ref} width="100%">
+                <Card padding={5} width="100%">
+                  <VStack gap={4}>
+                    <HStack
+                      justify="between"
+                      vAlign="center"
+                      wrap="wrap"
+                      gap={2}
+                    >
+                      <HStack gap={2} vAlign="center">
+                        <Code>02</Code>
+                        <VStack gap={0.5}>
+                          <Heading level={2}>Select NFiber Plan</Heading>
+                          <Text type="supporting" color="secondary">
+                            Unlimited data with unthrottled Abuja metro routing.
+                          </Text>
+                        </VStack>
+                      </HStack>
+                      {selectedPlan ? (
+                        <Code>{selectedPlan.speed_profile}</Code>
+                      ) : null}
+                    </HStack>
 
-            <form
-              id="subscribe-form"
-              method="post"
-              noValidate
-              onSubmit={(e) => void handleSubmit(e)}
-              className="mt-5 space-y-5"
-            >
-              {/* Full Name */}
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="signup-full-name" className="text-sm font-medium text-zinc-200">
-                  Full Name <span aria-hidden="true" className="text-rose-400">*</span>
-                </label>
-                <input
-                  ref={fullNameRef}
-                  id="signup-full-name"
-                  name="full_name"
-                  type="text"
-                  required
-                  autoComplete="name"
-                  enterKeyHint="next"
-                  value={fullName}
-                  onBlur={() => handleBlur("fullName")}
-                  onChange={(e) => {
-                    setFullName(e.target.value);
-                    clearErrorOnInput("fullName", e.target.value);
-                  }}
-                  aria-invalid={fieldErrors.fullName ? "true" : "false"}
-                  aria-describedby={fieldErrors.fullName ? "err-full-name" : undefined}
-                  placeholder="Amina Ibrahim"
-                  className={`ng-input min-h-[44px] w-full rounded-lg border ${
-                    fieldErrors.fullName ? "border-rose-500" : "border-zinc-800"
-                  } bg-zinc-950 px-3.5 py-2.5 text-base text-zinc-50 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm`}
-                />
-                {fieldErrors.fullName ? (
-                  <p id="err-full-name" className="text-xs text-rose-400">
-                    {fieldErrors.fullName}
-                  </p>
-                ) : null}
-              </div>
+                    <Divider />
 
-              {/* Email & Phone Grid */}
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="signup-email" className="text-sm font-medium text-zinc-200">
-                    Email Address <span aria-hidden="true" className="text-rose-400">*</span>
-                  </label>
-                  <span id="hint-email" className="text-xs text-zinc-400">
-                    For payment receipts &amp; portal sign-in
-                  </span>
-                  <input
-                    ref={emailRef}
-                    id="signup-email"
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    spellCheck={false}
-                    enterKeyHint="next"
-                    value={email}
-                    onBlur={() => handleBlur("email")}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      clearErrorOnInput("email", e.target.value);
-                    }}
-                    aria-invalid={fieldErrors.email ? "true" : "false"}
-                    aria-describedby={
-                      fieldErrors.email ? "hint-email err-email" : "hint-email"
-                    }
-                    placeholder="amina@example.com"
-                    className={`ng-input min-h-[44px] w-full rounded-lg border ${
-                      fieldErrors.email ? "border-rose-500" : "border-zinc-800"
-                    } bg-zinc-950 px-3.5 py-2.5 text-base text-zinc-50 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm`}
-                  />
-                  {fieldErrors.email ? (
-                    <p id="err-email" className="text-xs text-rose-400">
-                      {fieldErrors.email}
-                    </p>
+                    {loadingCatalog ? (
+                      <Grid columns={{ minWidth: 230, max: 2 }} gap={3}>
+                        <Skeleton height={132} radius={2} index={0} />
+                        <Skeleton height={132} radius={2} index={1} />
+                        <Skeleton height={132} radius={2} index={2} />
+                        <Skeleton height={132} radius={2} index={3} />
+                      </Grid>
+                    ) : plans.length === 0 ? (
+                      <EmptyState
+                        isCompact
+                        icon={<Wifi size={24} />}
+                        title="No subscription plans published"
+                        description="Plans will appear here once configured by Nexusgrid billing operations."
+                      />
+                    ) : (
+                      <Grid columns={{ minWidth: 230, max: 2 }} gap={3}>
+                        {plans.map((plan) => {
+                          const isSelected = selectedPlanId === plan.id;
+                          return (
+                            <SelectableCard
+                              key={plan.id}
+                              label={`${plan.name} (${plan.speed_profile}) — ${formatNaira(
+                                plan.monthly_price_kobo
+                              )} per month`}
+                              isSelected={isSelected}
+                              padding={4}
+                              onChange={() => {
+                                setSelectedPlanId(plan.id);
+                                setSelectionError(null);
+                              }}
+                            >
+                              <VStack
+                                gap={3}
+                                justify="between"
+                                height="100%"
+                              >
+                                <HStack
+                                  justify="between"
+                                  vAlign="start"
+                                  gap={2}
+                                >
+                                  <VStack gap={1} hAlign="start">
+                                    <Heading level={3}>{plan.name}</Heading>
+                                    <Code>{plan.speed_profile}</Code>
+                                  </VStack>
+                                  {isSelected ? (
+                                    <Token
+                                      size="sm"
+                                      color="green"
+                                      label="Selected"
+                                    />
+                                  ) : null}
+                                </HStack>
+
+                                <VStack gap={1.5}>
+                                  <Divider />
+                                  <HStack gap={1} vAlign="end">
+                                    <Text
+                                      type="large"
+                                      weight="bold"
+                                      hasTabularNumbers
+                                    >
+                                      {formatNaira(plan.monthly_price_kobo)}
+                                    </Text>
+                                    <Text type="supporting" color="secondary">
+                                      / mo
+                                    </Text>
+                                  </HStack>
+                                  <Text
+                                    type="supporting"
+                                    color="secondary"
+                                    hasTabularNumbers
+                                  >
+                                    + {formatNaira(plan.install_fee_kobo)}{" "}
+                                    install
+                                  </Text>
+                                </VStack>
+                              </VStack>
+                            </SelectableCard>
+                          );
+                        })}
+                      </Grid>
+                    )}
+                  </VStack>
+                </Card>
+              </VStack>
+
+              {/* STEP 3: Account & Installation Details */}
+              <VStack as="section" width="100%">
+                <Card padding={5} width="100%">
+                  <VStack gap={4}>
+                    <HStack gap={2} vAlign="center">
+                      <Code>03</Code>
+                      <VStack gap={0.5}>
+                        <Heading level={2}>
+                          Account &amp; Installation Details
+                        </Heading>
+                        <Text type="supporting" color="secondary">
+                          Create your self-service credentials and specify your
+                          installation premises.
+                        </Text>
+                      </VStack>
+                    </HStack>
+
+                    <Divider />
+
+                    <form
+                      ref={formRef}
+                      id="subscribe-form"
+                      method="post"
+                      noValidate
+                      onSubmit={(e) => void handleSubmit(e)}
+                      onBlurCapture={handleFormBlur}
+                    >
+                      <FormLayout>
+                        <TextInput
+                          label="Full Name"
+                          htmlName="full_name"
+                          isRequired
+                          autoComplete="name"
+                          enterKeyHint="next"
+                          value={fullName}
+                          onChange={(val) => {
+                            setFullName(val);
+                            clearErrorOnInput("fullName", val);
+                          }}
+                          status={
+                            fieldErrors.fullName
+                              ? { type: "error", message: fieldErrors.fullName }
+                              : undefined
+                          }
+                          statusVariant="detached"
+                          placeholder="Amina Ibrahim"
+                          width="100%"
+                        />
+
+                        <Grid columns={{ minWidth: 230, max: 2 }} gap={3}>
+                          <TextInput
+                            type="email"
+                            label="Email Address"
+                            description="For payment receipts & portal sign-in"
+                            htmlName="email"
+                            isRequired
+                            autoComplete="email"
+                            hasSpellCheck={false}
+                            hasAutoCorrect={false}
+                            autoCapitalize="none"
+                            enterKeyHint="next"
+                            value={email}
+                            onChange={(val) => {
+                              setEmail(val);
+                              clearErrorOnInput("email", val);
+                            }}
+                            status={
+                              fieldErrors.email
+                                ? { type: "error", message: fieldErrors.email }
+                                : undefined
+                            }
+                            statusVariant="detached"
+                            placeholder="amina@example.com"
+                            width="100%"
+                          />
+
+                          <TextInput
+                            type="tel"
+                            label="Phone Number"
+                            description="Nigerian format, e.g. 0801 234 5678"
+                            htmlName="phone"
+                            isRequired
+                            autoComplete="tel"
+                            inputMode="tel"
+                            enterKeyHint="next"
+                            value={phone}
+                            onChange={(val) => {
+                              setPhone(val);
+                              clearErrorOnInput("phone", val);
+                            }}
+                            status={
+                              fieldErrors.phone
+                                ? { type: "error", message: fieldErrors.phone }
+                                : undefined
+                            }
+                            statusVariant="detached"
+                            placeholder="0801 234 5678"
+                            width="100%"
+                          />
+                        </Grid>
+
+                        <PasswordInput
+                          label="Portal Password"
+                          description="Used to log into your NFiber customer dashboard (minimum 8 characters)"
+                          htmlName="password"
+                          isRequired
+                          autoComplete="new-password"
+                          enterKeyHint="next"
+                          value={password}
+                          onChange={(val) => {
+                            setPassword(val);
+                            clearErrorOnInput("password", val);
+                          }}
+                          errorMessage={fieldErrors.password}
+                          placeholder="Minimum 8 characters"
+                        />
+
+                        <TextInput
+                          label="Street / House / Flat Address"
+                          description="Include house number, street, block, or flat for our fiber splice crew"
+                          htmlName="street_address"
+                          isRequired
+                          autoComplete="street-address"
+                          enterKeyHint="done"
+                          value={streetAddress}
+                          onChange={(val) => {
+                            setStreetAddress(val);
+                            clearErrorOnInput("streetAddress", val);
+                          }}
+                          status={
+                            fieldErrors.streetAddress
+                              ? {
+                                  type: "error",
+                                  message: fieldErrors.streetAddress,
+                                }
+                              : undefined
+                          }
+                          statusVariant="detached"
+                          placeholder="House 12B, Danube Close, Flat 3"
+                          width="100%"
+                        />
+                      </FormLayout>
+                    </form>
+                  </VStack>
+                </Card>
+              </VStack>
+            </VStack>
+
+            {/* Right Column: Sticky Order Summary */}
+            <VStack as="aside" gap={3} width="100%" className="ng-checkout-rail">
+              <Card padding={5} width="100%">
+                <VStack gap={4}>
+                  <VStack gap={0.5}>
+                    <Heading level={2}>Order Summary</Heading>
+                    <Text type="supporting" color="secondary">
+                      First month subscription + fiber ONT installation.
+                    </Text>
+                  </VStack>
+
+                  <Divider />
+
+                  <MetadataList>
+                    <MetadataListItem label="Selected Estate">
+                      {selectedLocation ? (
+                        <VStack gap={0.5}>
+                          <Text weight="medium">{selectedLocation.name}</Text>
+                          <Text type="supporting" color="secondary">
+                            {selectedLocation.city}
+                          </Text>
+                        </VStack>
+                      ) : (
+                        <Text color="secondary">Not selected</Text>
+                      )}
+                    </MetadataListItem>
+
+                    <MetadataListItem label="Selected Plan">
+                      {selectedPlan ? (
+                        <VStack gap={0.5} hAlign="start">
+                          <Text weight="medium">{selectedPlan.name}</Text>
+                          <Code>{selectedPlan.speed_profile}</Code>
+                        </VStack>
+                      ) : (
+                        <Text color="secondary">Not selected</Text>
+                      )}
+                    </MetadataListItem>
+
+                    <MetadataListItem label="Monthly Fee">
+                      <Text weight="medium" hasTabularNumbers>
+                        {selectedPlan
+                          ? formatNaira(selectedPlan.monthly_price_kobo)
+                          : "—"}
+                      </Text>
+                    </MetadataListItem>
+
+                    <MetadataListItem label="Installation Fee">
+                      <Text weight="medium" hasTabularNumbers>
+                        {selectedPlan
+                          ? formatNaira(selectedPlan.install_fee_kobo)
+                          : "—"}
+                      </Text>
+                    </MetadataListItem>
+                  </MetadataList>
+
+                  <Divider />
+
+                  <HStack justify="between" vAlign="center" gap={3}>
+                    <Text weight="semibold">Total Due Today</Text>
+                    <Text
+                      type="large"
+                      weight="bold"
+                      color="accent"
+                      hasTabularNumbers
+                    >
+                      {totalDueKobo !== null ? formatNaira(totalDueKobo) : "₦0"}
+                    </Text>
+                  </HStack>
+
+                  {selectionError ? (
+                    <Banner
+                      status="warning"
+                      title="Selection incomplete"
+                      description={selectionError}
+                      collapsible={false}
+                    />
                   ) : null}
-                </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="signup-phone" className="text-sm font-medium text-zinc-200">
-                    Phone Number <span aria-hidden="true" className="text-rose-400">*</span>
-                  </label>
-                  <span id="hint-phone" className="text-xs text-zinc-400">
-                    Nigerian format, e.g. 0801 234 5678
-                  </span>
-                  <input
-                    ref={phoneRef}
-                    id="signup-phone"
-                    name="phone"
-                    type="tel"
-                    required
-                    autoComplete="tel"
-                    enterKeyHint="next"
-                    value={phone}
-                    onBlur={() => handleBlur("phone")}
-                    onChange={(e) => {
-                      setPhone(e.target.value);
-                      clearErrorOnInput("phone", e.target.value);
-                    }}
-                    aria-invalid={fieldErrors.phone ? "true" : "false"}
-                    aria-describedby={
-                      fieldErrors.phone ? "hint-phone err-phone" : "hint-phone"
+                  <Button
+                    type="submit"
+                    form="subscribe-form"
+                    variant="primary"
+                    size="lg"
+                    width="100%"
+                    isLoading={submitting}
+                    isDisabled={loadingCatalog}
+                    label={
+                      totalDueKobo !== null
+                        ? `Proceed to Paystack Checkout (${formatNaira(totalDueKobo)})`
+                        : "Proceed to Paystack Checkout"
                     }
-                    placeholder="0801 234 5678"
-                    className={`ng-input min-h-[44px] w-full rounded-lg border ${
-                      fieldErrors.phone ? "border-rose-500" : "border-zinc-800"
-                    } bg-zinc-950 px-3.5 py-2.5 text-base text-zinc-50 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm`}
+                    endContent={<Icon icon={ArrowRight} size="sm" />}
                   />
-                  {fieldErrors.phone ? (
-                    <p id="err-phone" className="text-xs text-rose-400">
-                      {fieldErrors.phone}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
 
-              {/* Portal Password */}
-              <div ref={(node) => { passwordRef.current = node?.querySelector("input") ?? null; }}>
-                <PasswordInput
-                  id="signup-password"
-                  name="password"
-                  label="Portal Password"
-                  hint="Used to log into your NFiber customer dashboard (minimum 8 characters)"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  enterKeyHint="next"
-                  value={password}
-                  onBlur={() => handleBlur("password")}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    clearErrorOnInput("password", e.target.value);
-                  }}
-                  errorMessage={fieldErrors.password}
-                  placeholder="Minimum 8 characters"
-                />
-              </div>
+                  <HStack gap={1.5} vAlign="center" justify="center">
+                    <Icon icon={Lock} size="xsm" color="secondary" />
+                    <Text type="supporting" color="secondary">
+                      Secured by Paystack · Card, Transfer &amp; USSD
+                    </Text>
+                  </HStack>
+                </VStack>
+              </Card>
 
-              {/* Street / House / Flat Address */}
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="signup-address" className="text-sm font-medium text-zinc-200">
-                  Street / House / Flat Address{" "}
-                  <span aria-hidden="true" className="text-rose-400">*</span>
-                </label>
-                <span id="hint-address" className="text-xs text-zinc-400">
-                  Include house number, street, block, or flat for our fiber splice crew
-                </span>
-                <input
-                  ref={addressRef}
-                  id="signup-address"
-                  name="street_address"
-                  type="text"
-                  required
-                  autoComplete="street-address"
-                  enterKeyHint="done"
-                  value={streetAddress}
-                  onBlur={() => handleBlur("streetAddress")}
-                  onChange={(e) => {
-                    setStreetAddress(e.target.value);
-                    clearErrorOnInput("streetAddress", e.target.value);
-                  }}
-                  aria-invalid={fieldErrors.streetAddress ? "true" : "false"}
-                  aria-describedby={
-                    fieldErrors.streetAddress
-                      ? "hint-address err-address"
-                      : "hint-address"
-                  }
-                  placeholder="House 12B, Danube Close, Flat 3"
-                  className={`ng-input min-h-[44px] w-full rounded-lg border ${
-                    fieldErrors.streetAddress ? "border-rose-500" : "border-zinc-800"
-                  } bg-zinc-950 px-3.5 py-2.5 text-base text-zinc-50 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm`}
-                />
-                {fieldErrors.streetAddress ? (
-                  <p id="err-address" className="text-xs text-rose-400">
-                    {fieldErrors.streetAddress}
-                  </p>
-                ) : null}
-              </div>
-            </form>
-          </section>
-        </div>
-
-        {/* Right 4 Columns: Sticky Order Summary */}
-        <aside className="lg:sticky lg:top-24 lg:col-span-4">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
-            <h2 className="text-base font-semibold text-zinc-50">Order Summary</h2>
-            <p className="mt-1 text-xs text-zinc-400">
-              First month subscription + fiber ONT installation.
-            </p>
-
-            <dl className="mt-5 space-y-3.5 border-t border-zinc-800 pt-4 text-sm">
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-zinc-400">Selected Estate</dt>
-                <dd className="text-right font-medium text-zinc-100">
-                  {selectedLocation ? (
-                    <span>
-                      {selectedLocation.name}
-                      <span className="block text-xs font-normal text-zinc-400">
-                        {selectedLocation.city}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-xs font-normal text-zinc-500">Not selected</span>
-                  )}
-                </dd>
-              </div>
-
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-zinc-400">Selected Plan</dt>
-                <dd className="text-right font-medium text-zinc-100">
-                  {selectedPlan ? (
-                    <span>
-                      {selectedPlan.name}
-                      <span className="mt-0.5 block font-mono text-xs font-normal text-emerald-400">
-                        {selectedPlan.speed_profile}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-xs font-normal text-zinc-500">Not selected</span>
-                  )}
-                </dd>
-              </div>
-
-              <div className="border-t border-zinc-800/80 pt-3.5">
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-zinc-400">Monthly Fee</dt>
-                  <dd className="font-mono text-sm text-zinc-200">
-                    {selectedPlan ? formatNaira(selectedPlan.monthly_price_kobo) : "—"}
-                  </dd>
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between gap-4">
-                  <dt className="text-zinc-400">Installation Fee</dt>
-                  <dd className="font-mono text-sm text-zinc-200">
-                    {selectedPlan ? formatNaira(selectedPlan.install_fee_kobo) : "—"}
-                  </dd>
-                </div>
-              </div>
-
-              <div className="flex items-baseline justify-between gap-4 border-t border-zinc-800 pt-4">
-                <dt className="text-sm font-semibold text-zinc-50">Total Due Today</dt>
-                <dd className="font-mono text-xl font-semibold tracking-tight text-emerald-400">
-                  {totalDueKobo !== null ? formatNaira(totalDueKobo) : "₦0"}
-                </dd>
-              </div>
-            </dl>
-
-            {selectionError ? (
-              <div
-                role="alert"
-                className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300"
-              >
-                {selectionError}
-              </div>
-            ) : null}
-
-            <button
-              type="submit"
-              form="subscribe-form"
-              disabled={submitting || loadingCatalog}
-              className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Redirecting to Paystack...</span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    Proceed to Paystack Checkout
-                    {totalDueKobo !== null ? ` (${formatNaira(totalDueKobo)})` : ""}
-                  </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </>
-              )}
-            </button>
-
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-zinc-400">
-              <Lock className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-              <span>Secured by Paystack · Card, Bank Transfer &amp; USSD</span>
-            </div>
-
-            <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-400">
-              <div className="flex items-center gap-1.5 font-medium text-zinc-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span>What happens next?</span>
-              </div>
-              <p className="mt-1">
-                Once payment is confirmed, your NFiber account and PPPoE credentials are provisioned immediately and our Abuja field team schedules your ONT installation.
-              </p>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </main>
+              <Card variant="muted" padding={4} width="100%">
+                <HStack gap={2} vAlign="start">
+                  <Icon icon={ShieldCheck} size="sm" color="success" />
+                  <VStack gap={0.5}>
+                    <Text weight="semibold">What happens next?</Text>
+                    <Text type="supporting" color="secondary">
+                      Once payment is confirmed, your NFiber account and PPPoE
+                      credentials are provisioned immediately and our Abuja
+                      field crew schedules your ONT installation.
+                    </Text>
+                  </VStack>
+                </HStack>
+              </Card>
+            </VStack>
+          </VStack>
+        </VStack>
+      </LayoutContent>
+    </Layout>
   );
 }

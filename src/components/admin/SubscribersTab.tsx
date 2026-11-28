@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
-  Loader2,
   PauseCircle,
   PlayCircle,
   Search,
@@ -10,17 +9,36 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { HStack } from "@astryxdesign/core/HStack";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@astryxdesign/core/SegmentedControl";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { adminApi } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { AdminRole, AdminSubscriber } from "@/types/api";
-import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 import { MarkInstalledModal } from "./MarkInstalledModal";
 
-export type SubscriberFilter = "all" | "pending_install" | "active" | "suspended";
+export type SubscriberFilter =
+  | "all"
+  | "pending_install"
+  | "active"
+  | "suspended";
 
 interface SubscribersTabProps {
   subscribers: AdminSubscriber[];
@@ -31,6 +49,8 @@ interface SubscribersTabProps {
   onRefresh: () => Promise<void> | void;
 }
 
+type SubscriberRow = AdminSubscriber & Record<string, unknown>;
+
 export function SubscribersTab({
   subscribers,
   loading,
@@ -40,11 +60,14 @@ export function SubscribersTab({
   onRefresh,
 }: SubscribersTabProps) {
   const toast = useToast();
-  const captionId = useId();
 
   const [query, setQuery] = useState("");
-  const [installTarget, setInstallTarget] = useState<AdminSubscriber | null>(null);
-  const [suspendTarget, setSuspendTarget] = useState<AdminSubscriber | null>(null);
+  const [installTarget, setInstallTarget] = useState<AdminSubscriber | null>(
+    null
+  );
+  const [suspendTarget, setSuspendTarget] = useState<AdminSubscriber | null>(
+    null
+  );
   const [kickTarget, setKickTarget] = useState<AdminSubscriber | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
@@ -54,8 +77,9 @@ export function SubscribersTab({
   const counts = useMemo(
     () => ({
       all: subscribers.length,
-      pending_install: subscribers.filter((s) => s.install_status === "pending_install")
-        .length,
+      pending_install: subscribers.filter(
+        (s) => s.install_status === "pending_install"
+      ).length,
       active: subscribers.filter((s) => s.status === "active").length,
       suspended: subscribers.filter((s) => s.status === "suspended").length,
     }),
@@ -65,7 +89,10 @@ export function SubscribersTab({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return subscribers.filter((sub) => {
-      if (filter === "pending_install" && sub.install_status !== "pending_install") {
+      if (
+        filter === "pending_install" &&
+        sub.install_status !== "pending_install"
+      ) {
         return false;
       }
       if (filter === "active" && sub.status !== "active") {
@@ -103,7 +130,8 @@ export function SubscribersTab({
       );
       await onRefresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not suspend subscriber.";
+      const msg =
+        err instanceof Error ? err.message : "Could not suspend subscriber.";
       setSuspendTarget(null);
       toast.error("Suspend failed", msg);
     } finally {
@@ -111,25 +139,31 @@ export function SubscribersTab({
     }
   };
 
-  const handleReactivate = async (sub: AdminSubscriber) => {
-    if (actionLoadingId !== null) return;
-    setActionLoadingId(sub.id);
-    try {
-      const res = await adminApi.reactivateSubscriber(sub.id);
-      toast.success(
-        res.message || `Reactivated ${sub.full_name}`,
-        res.coa_sent
-          ? "RADIUS CoA update transmitted."
-          : "Subscriber PPPoE access re-enabled."
-      );
-      await onRefresh();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not reactivate subscriber.";
-      toast.error("Reactivation failed", msg);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
+  const handleReactivate = useCallback(
+    async (sub: AdminSubscriber) => {
+      if (actionLoadingId !== null) return;
+      setActionLoadingId(sub.id);
+      try {
+        const res = await adminApi.reactivateSubscriber(sub.id);
+        toast.success(
+          res.message || `Reactivated ${sub.full_name}`,
+          res.coa_sent
+            ? "RADIUS CoA update transmitted."
+            : "Subscriber PPPoE access re-enabled."
+        );
+        await onRefresh();
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Could not reactivate subscriber.";
+        toast.error("Reactivation failed", msg);
+      } finally {
+        setActionLoadingId(null);
+      }
+    },
+    [actionLoadingId, onRefresh, toast]
+  );
 
   const handleConfirmKick = async () => {
     if (!kickTarget || modalLoading) return;
@@ -146,7 +180,8 @@ export function SubscribersTab({
       );
       await onRefresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not kick PPPoE session.";
+      const msg =
+        err instanceof Error ? err.message : "Could not kick PPPoE session.";
       setKickTarget(null);
       toast.error("Kick session failed", msg);
     } finally {
@@ -154,292 +189,278 @@ export function SubscribersTab({
     }
   };
 
-  const pills: Array<{ id: SubscriberFilter; label: string; count: number }> = [
-    { id: "all", label: "All", count: counts.all },
-    { id: "pending_install", label: "Pending Install", count: counts.pending_install },
-    { id: "active", label: "Active", count: counts.active },
-    { id: "suspended", label: "Suspended", count: counts.suspended },
-  ];
+  const columns: TableColumn<SubscriberRow>[] = useMemo(
+    () => [
+      {
+        key: "subscriber",
+        header: "Subscriber",
+        renderCell: (sub) => (
+          <VStack gap={0.5}>
+            <Text weight="semibold">{sub.full_name}</Text>
+            <Text type="supporting" color="secondary">
+              {sub.email}
+            </Text>
+            <Text type="code" color="secondary" hasTabularNumbers>
+              {sub.phone}
+            </Text>
+          </VStack>
+        ),
+      },
+      {
+        key: "pppoe_username",
+        header: "PPPoE Username",
+        renderCell: (sub) => (
+          <HStack gap={1} vAlign="center">
+            <Code>{sub.pppoe_username}</Code>
+            <CopyButton
+              value={sub.pppoe_username}
+              label={`Copy ${sub.pppoe_username}`}
+              iconOnly
+              onCopied={() =>
+                toast.info("Copied", `${sub.pppoe_username} copied.`)
+              }
+            />
+          </HStack>
+        ),
+      },
+      {
+        key: "plan_name",
+        header: "Plan",
+        renderCell: (sub) => (
+          <Text weight="medium">{sub.plan_name ?? "—"}</Text>
+        ),
+      },
+      {
+        key: "premises",
+        header: "Estate & Address",
+        renderCell: (sub) => (
+          <VStack gap={0.5} maxWidth={220}>
+            <Text weight="medium" maxLines={1}>
+              {sub.location_name ?? "—"}
+            </Text>
+            <Text type="supporting" color="secondary" maxLines={1}>
+              {sub.street_address ?? "—"}
+            </Text>
+          </VStack>
+        ),
+      },
+      {
+        key: "status",
+        header: "Account",
+        renderCell: (sub) => <StatusBadge status={sub.status} />,
+      },
+      {
+        key: "install_status",
+        header: "Install & ONT",
+        renderCell: (sub) => (
+          <VStack gap={1} hAlign="start">
+            <StatusBadge status={sub.install_status} />
+            {sub.ont_serial ? <Code>{sub.ont_serial}</Code> : null}
+          </VStack>
+        ),
+      },
+      {
+        key: "next_billing_date",
+        header: "Next Billing",
+        renderCell: (sub) => (
+          <Text hasTabularNumbers color="secondary">
+            {formatDate(sub.next_billing_date)}
+          </Text>
+        ),
+      },
+      {
+        key: "actions",
+        header: "Actions",
+        align: "end",
+        renderCell: (sub) => {
+          const isRowBusy = actionLoadingId === sub.id;
+          return (
+            <HStack gap={1.5} justify="end" vAlign="center" wrap="wrap">
+              {sub.install_status === "pending_install" ? (
+                <Button
+                  label="Mark Installed"
+                  size="sm"
+                  variant="primary"
+                  icon={<Wrench size={14} />}
+                  onClick={() => setInstallTarget(sub)}
+                />
+              ) : null}
+
+              {canManageBillingStatus && sub.status === "active" ? (
+                <Button
+                  label="Suspend"
+                  size="sm"
+                  variant="destructive"
+                  icon={<PauseCircle size={14} />}
+                  onClick={() => setSuspendTarget(sub)}
+                />
+              ) : null}
+
+              {canManageBillingStatus && sub.status === "suspended" ? (
+                <Button
+                  label="Reactivate"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={isRowBusy}
+                  isDisabled={isRowBusy}
+                  icon={<PlayCircle size={14} />}
+                  onClick={() => void handleReactivate(sub)}
+                />
+              ) : null}
+
+              <IconButton
+                label={`Kick PPPoE session for ${sub.full_name}`}
+                tooltip="Kick PPPoE Session (RADIUS CoA)"
+                size="sm"
+                variant="ghost"
+                icon={<Unplug size={15} />}
+                onClick={() => setKickTarget(sub)}
+              />
+            </HStack>
+          );
+        },
+      },
+    ],
+    [actionLoadingId, canManageBillingStatus, handleReactivate, toast]
+  );
 
   return (
-    <div className="space-y-4">
-      {/* Search & Filter Bar */}
-      <search className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4 lg:flex-row lg:items-center">
-        <div className="relative w-full lg:max-w-md">
-          <label htmlFor="subscriber-search" className="visually-hidden">
-            Search subscribers
-          </label>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            aria-hidden="true"
-          />
-          <input
-            id="subscriber-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            spellCheck={false}
-            autoCorrect="off"
-            placeholder="Search name, email, phone, PPPoE, address, or ONT serial..."
-            className="min-h-[40px] w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2 pl-10 pr-3.5 text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-          />
-        </div>
+    <VStack gap={4}>
+      {/* Search & Status Segment Filter Bar */}
+      <Card padding={4}>
+        <VStack as="search" className="ng-toolbar-container">
+          <VStack className="ng-toolbar-grid">
+            <VStack width="100%" maxWidth={420}>
+              <TextInput
+                type="search"
+                label="Search subscribers"
+                isLabelHidden
+                value={query}
+                onChange={setQuery}
+                hasClear
+                startIcon={<Search size={16} />}
+                hasSpellCheck={false}
+                hasAutoCorrect={false}
+                placeholder="Search name, email, phone, PPPoE, address, or ONT serial..."
+                width="100%"
+              />
+            </VStack>
 
-        <div
-          role="group"
-          aria-label="Filter subscribers by status"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {pills.map((pill) => {
-            const active = filter === pill.id;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onFilterChange(pill.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${
-                  active
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-                }`}
+            <ScrollableArea
+              label="Subscriber status filter segments"
+              axis="inline"
+            >
+              <SegmentedControl
+                label="Filter subscribers by status"
+                size="sm"
+                value={filter}
+                onChange={(val) => onFilterChange(val as SubscriberFilter)}
               >
-                <span>{pill.label}</span>
-                <span className="font-mono text-[11px] opacity-80">{pill.count}</span>
-              </button>
-            );
-          })}
-        </div>
-      </search>
+                <SegmentedControlItem
+                  value="all"
+                  label={`All (${counts.all})`}
+                />
+                <SegmentedControlItem
+                  value="pending_install"
+                  label={`Pending Install (${counts.pending_install})`}
+                />
+                <SegmentedControlItem
+                  value="active"
+                  label={`Active (${counts.active})`}
+                />
+                <SegmentedControlItem
+                  value="suspended"
+                  label={`Suspended (${counts.suspended})`}
+                />
+              </SegmentedControl>
+            </ScrollableArea>
+          </VStack>
+        </VStack>
+      </Card>
 
       {/* Subscribers Data Table */}
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+      <Card padding={0}>
         {loading ? (
-          <div className="space-y-3 p-5">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <Users className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
-            <p className="mt-3 text-sm font-medium text-zinc-200">
-              {subscribers.length === 0
-                ? "No subscribers registered yet"
-                : "No subscribers match your current filter"}
-            </p>
-            <p className="mt-1 text-xs text-zinc-400">
-              {subscribers.length === 0
-                ? "New customer signups from the public checkout will populate here."
-                : "Try clearing your search query or switching status tabs."}
-            </p>
-          </div>
+          <VStack gap={2} padding={4}>
+            <Skeleton height={44} radius={2} index={0} />
+            <Skeleton height={54} radius={2} index={1} />
+            <Skeleton height={54} radius={2} index={2} />
+            <Skeleton height={54} radius={2} index={3} />
+          </VStack>
         ) : (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-labelledby={captionId}
-            className="table-wrapper"
+          <ScrollableArea
+            label="NFiber Subscribers and Installation Queue"
+            axis="inline"
+            width="100%"
           >
-            <table className="ng-table text-left text-sm">
-              <caption id={captionId} className="visually-hidden">
-                NFiber Subscribers and Installation Queue
-              </caption>
-              <thead className="border-b border-zinc-800 bg-zinc-950 text-xs font-medium uppercase tracking-wider text-zinc-400">
-                <tr>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Subscriber
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    PPPoE Username
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Plan
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Estate &amp; Address
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Account
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Install &amp; ONT
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Next Billing
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3 text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {filtered.map((sub) => {
-                  const isRowBusy = actionLoadingId === sub.id;
-
-                  return (
-                    <tr
-                      key={sub.id}
-                      className="transition-colors hover:bg-zinc-800/40"
-                    >
-                      <th scope="row" className="px-4 py-3.5 text-left font-normal">
-                        <p className="font-medium text-zinc-50">{sub.full_name}</p>
-                        <p className="mt-0.5 text-xs text-zinc-400">{sub.email}</p>
-                        <p className="font-mono text-xs text-zinc-500">{sub.phone}</p>
-                      </th>
-
-                      <td data-col-label="PPPoE" className="px-4 py-3.5">
-                        <div className="inline-flex items-center gap-1.5">
-                          <span className="rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-xs text-emerald-400">
-                            {sub.pppoe_username}
-                          </span>
-                          <CopyButton
-                            value={sub.pppoe_username}
-                            label="Copy"
-                            className="!px-2 !py-1"
-                            onCopied={() =>
-                              toast.info("Copied", `${sub.pppoe_username} copied.`)
-                            }
-                          />
-                        </div>
-                      </td>
-
-                      <td data-col-label="Plan" className="px-4 py-3.5 text-zinc-200">
-                        {sub.plan_name ?? "—"}
-                      </td>
-
-                      <td data-col-label="Estate & Address" className="max-w-[220px] px-4 py-3.5">
-                        <p className="truncate font-medium text-zinc-200">
-                          {sub.location_name ?? "—"}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-zinc-400">
-                          {sub.street_address ?? "—"}
-                        </p>
-                      </td>
-
-                      <td data-col-label="Account Status" className="px-4 py-3.5">
-                        <StatusBadge status={sub.status} />
-                      </td>
-
-                      <td data-col-label="Install & ONT" className="px-4 py-3.5">
-                        <div className="flex flex-col items-end gap-1 sm:items-start">
-                          <StatusBadge status={sub.install_status} />
-                          {sub.ont_serial ? (
-                            <span className="font-mono text-xs text-zinc-400">
-                              ONT: {sub.ont_serial}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-
-                      <td
-                        data-col-label="Next Billing"
-                        className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-zinc-300"
-                      >
-                        {formatDate(sub.next_billing_date)}
-                      </td>
-
-                      <td data-col-label="Actions" className="px-4 py-3.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                          {sub.install_status === "pending_install" ? (
-                            <button
-                              type="button"
-                              onClick={() => setInstallTarget(sub)}
-                              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
-                            >
-                              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Mark Installed</span>
-                            </button>
-                          ) : null}
-
-                          {canManageBillingStatus && sub.status === "active" ? (
-                            <button
-                              type="button"
-                              onClick={() => setSuspendTarget(sub)}
-                              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-400"
-                            >
-                              <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Suspend</span>
-                            </button>
-                          ) : null}
-
-                          {canManageBillingStatus && sub.status === "suspended" ? (
-                            <button
-                              type="button"
-                              disabled={isRowBusy}
-                              onClick={() => void handleReactivate(sub)}
-                              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              {isRowBusy ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              ) : (
-                                <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                              <span>Reactivate</span>
-                            </button>
-                          ) : null}
-
-                          <button
-                            type="button"
-                            title="Kick PPPoE Session (RADIUS CoA)"
-                            aria-label={`Kick PPPoE session for ${sub.full_name}`}
-                            onClick={() => setKickTarget(sub)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-800 bg-zinc-950 text-zinc-400 transition-colors hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
-                          >
-                            <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            <Table
+              data={filtered as SubscriberRow[]}
+              columns={columns}
+              idKey="id"
+              hasHover
+              density="balanced"
+              verticalAlign="middle"
+              emptyState={
+                <EmptyState
+                  isCompact
+                  icon={<Users size={24} />}
+                  title={
+                    subscribers.length === 0
+                      ? "No subscribers registered yet"
+                      : "No subscribers match your current filter"
+                  }
+                  description={
+                    subscribers.length === 0
+                      ? "New customer signups from the public checkout will populate here."
+                      : "Try clearing your search query or switching status segments."
+                  }
+                />
+              }
+            />
+          </ScrollableArea>
         )}
-      </div>
+      </Card>
 
-      {/* Modals */}
+      {/* Modals & AlertDialogs */}
       <MarkInstalledModal
         subscriber={installTarget}
         onClose={() => setInstallTarget(null)}
         onSuccess={onRefresh}
       />
 
-      <ConfirmModal
-        open={Boolean(suspendTarget)}
-        onClose={() => {
-          if (!modalLoading) setSuspendTarget(null);
+      <AlertDialog
+        isOpen={Boolean(suspendTarget)}
+        onOpenChange={(open) => {
+          if (!open && !modalLoading) setSuspendTarget(null);
         }}
-        onConfirm={handleConfirmSuspend}
         title="Suspend Subscriber Service?"
         description={
           suspendTarget
             ? `This will immediately suspend ${suspendTarget.full_name} (${suspendTarget.pppoe_username}) and dispatch a RADIUS CoA disconnect to terminate their active PPPoE session.`
             : ""
         }
-        confirmLabel="Suspend Subscriber"
-        variant="destructive"
-        loading={modalLoading}
+        actionLabel="Suspend Subscriber"
+        actionVariant="destructive"
+        isActionLoading={modalLoading}
+        onAction={() => void handleConfirmSuspend()}
       />
 
-      <ConfirmModal
-        open={Boolean(kickTarget)}
-        onClose={() => {
-          if (!modalLoading) setKickTarget(null);
+      <AlertDialog
+        isOpen={Boolean(kickTarget)}
+        onOpenChange={(open) => {
+          if (!open && !modalLoading) setKickTarget(null);
         }}
-        onConfirm={handleConfirmKick}
         title="Kick Active PPPoE Session?"
         description={
           kickTarget
             ? `Send a RADIUS CoA disconnect packet for ${kickTarget.pppoe_username} (${kickTarget.full_name})? Their CPE/ONT will immediately reconnect and re-authenticate with updated attributes.`
             : ""
         }
-        confirmLabel="Kick Session"
-        variant="warning"
-        loading={modalLoading}
+        actionLabel="Kick Session"
+        actionVariant="primary"
+        isActionLoading={modalLoading}
+        onAction={() => void handleConfirmKick()}
       />
-    </div>
+    </VStack>
   );
 }

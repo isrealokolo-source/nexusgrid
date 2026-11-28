@@ -1,12 +1,27 @@
 "use client";
 
-import React, { useId, useMemo, useState } from "react";
-import { Loader2, MapPin, Plus } from "lucide-react";
+import React, { useCallback, useMemo, useState } from "react";
+import { MapPin, Plus } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Toolbar } from "@astryxdesign/core/Toolbar";
+import { VStack } from "@astryxdesign/core/VStack";
 import { adminApi } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { AdminLocation, AdminRouter, LocationStatus } from "@/types/api";
-import { Modal } from "@/components/ui/Modal";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -17,6 +32,9 @@ interface LocationsTabProps {
   onRefresh: () => Promise<void> | void;
 }
 
+const UNASSIGNED_ROUTER_VALUE = "__unassigned__";
+type LocationRow = AdminLocation & Record<string, unknown>;
+
 export function LocationsTab({
   locations,
   routers,
@@ -24,12 +42,13 @@ export function LocationsTab({
   onRefresh,
 }: LocationsTabProps) {
   const toast = useToast();
-  const captionId = useId();
 
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState("");
   const [city, setCity] = useState("Abuja");
-  const [routerIdStr, setRouterIdStr] = useState<string>("");
+  const [routerIdStr, setRouterIdStr] = useState<string>(
+    UNASSIGNED_ROUTER_VALUE
+  );
   const [status, setStatus] = useState<LocationStatus>("active");
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -47,7 +66,7 @@ export function LocationsTab({
   const resetForm = () => {
     setName("");
     setCity("Abuja");
-    setRouterIdStr("");
+    setRouterIdStr(UNASSIGNED_ROUTER_VALUE);
     setStatus("active");
     setFormError(null);
   };
@@ -71,301 +90,302 @@ export function LocationsTab({
       await adminApi.createLocation({
         name: name.trim(),
         city: city.trim(),
-        router_id: routerIdStr ? Number(routerIdStr) : null,
+        router_id:
+          routerIdStr && routerIdStr !== UNASSIGNED_ROUTER_VALUE
+            ? Number(routerIdStr)
+            : null,
         status,
       });
+      const createdName = name.trim();
       setAddOpen(false);
       resetForm();
-      toast.success("Location added", `${name.trim()} has been added to NFiber coverage.`);
+      toast.success(
+        "Location added",
+        `${createdName} has been added to NFiber coverage.`
+      );
       await onRefresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to create location.";
+      const msg =
+        err instanceof Error ? err.message : "Failed to create location.";
       setFormError(msg);
     } finally {
       setCreating(false);
     }
   };
 
-  const handleStatusChange = async (loc: AdminLocation, nextStatus: LocationStatus) => {
-    if (loc.status === nextStatus || updatingId !== null) return;
-    setUpdatingId(loc.id);
-    try {
-      await adminApi.updateLocation(loc.id, { status: nextStatus });
-      toast.success(
-        "Location status updated",
-        `${loc.name} is now set to ${nextStatus.replace("_", " ")}.`
-      );
-      await onRefresh();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not update location status.";
-      toast.error("Status update failed", msg);
-    } finally {
-      setUpdatingId(null);
-    }
-  };
+  const handleStatusChange = useCallback(
+    async (loc: AdminLocation, nextStatus: LocationStatus) => {
+      if (loc.status === nextStatus || updatingId !== null) return;
+      setUpdatingId(loc.id);
+      try {
+        await adminApi.updateLocation(loc.id, { status: nextStatus });
+        toast.success(
+          "Location status updated",
+          `${loc.name} is now set to ${nextStatus.replace("_", " ")}.`
+        );
+        await onRefresh();
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Could not update location status.";
+        toast.error("Status update failed", msg);
+      } finally {
+        setUpdatingId(null);
+      }
+    },
+    [onRefresh, toast, updatingId]
+  );
+
+  const columns: TableColumn<LocationRow>[] = useMemo(
+    () => [
+      {
+        key: "name",
+        header: "Estate Name",
+        renderCell: (loc) => <Text weight="semibold">{loc.name}</Text>,
+      },
+      {
+        key: "city",
+        header: "City",
+        renderCell: (loc) => <Text color="secondary">{loc.city}</Text>,
+      },
+      {
+        key: "router",
+        header: "Assigned Router",
+        renderCell: (loc) => {
+          const assignedRouter =
+            loc.router_id !== null ? routerMap.get(loc.router_id) : undefined;
+          if (loc.router_name || assignedRouter) {
+            return (
+              <VStack gap={0.5} hAlign="start">
+                <Text weight="medium">
+                  {loc.router_name ?? assignedRouter?.name}
+                </Text>
+                {assignedRouter ? (
+                  <Code>{assignedRouter.ip_address}</Code>
+                ) : null}
+              </VStack>
+            );
+          }
+          return <Text color="secondary">Unassigned</Text>;
+        },
+      },
+      {
+        key: "status",
+        header: "Current Status",
+        renderCell: (loc) => <StatusBadge status={loc.status} />,
+      },
+      {
+        key: "created_at",
+        header: "Created",
+        renderCell: (loc) => (
+          <Text hasTabularNumbers color="secondary">
+            {formatDate(loc.created_at)}
+          </Text>
+        ),
+      },
+      {
+        key: "status_control",
+        header: "Status Control",
+        align: "end",
+        renderCell: (loc) => {
+          const isUpdating = updatingId === loc.id;
+          return (
+            <HStack justify="end" vAlign="center">
+              <Selector
+                label={`Coverage status for ${loc.name}`}
+                isLabelHidden
+                size="sm"
+                variant="secondary"
+                width={176}
+                value={loc.status}
+                isLoading={isUpdating}
+                isDisabled={isUpdating}
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "coming_soon", label: "Coming Soon" },
+                  { value: "full", label: "Full (At Capacity)" },
+                ]}
+                onChange={(val) => {
+                  if (val) {
+                    void handleStatusChange(loc, val as LocationStatus);
+                  }
+                }}
+              />
+            </HStack>
+          );
+        },
+      },
+    ],
+    [handleStatusChange, routerMap, updatingId]
+  );
+
+  const routerOptions = useMemo(
+    () => [
+      { value: UNASSIGNED_ROUTER_VALUE, label: "Unassigned (Select later)" },
+      ...routers.map((r) => ({
+        value: String(r.id),
+        label: `${r.name} (${r.ip_address})`,
+      })),
+    ],
+    [routers]
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-base font-semibold text-zinc-50">
-            Estates &amp; Coverage Locations
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Control public checkout availability and MikroTik NAS assignment per estate.
-          </p>
-        </div>
+    <VStack gap={4}>
+      <Toolbar
+        label="Location management actions"
+        startContent={
+          <VStack gap={0.5}>
+            <Heading level={2}>Estates &amp; Coverage Locations</Heading>
+            <Text type="supporting" color="secondary">
+              Control public checkout availability and MikroTik NAS assignment
+              per estate.
+            </Text>
+          </VStack>
+        }
+        endContent={
+          <Button
+            label="Add Location"
+            variant="primary"
+            size="sm"
+            icon={<Plus size={15} />}
+            onClick={() => {
+              resetForm();
+              setAddOpen(true);
+            }}
+          />
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => {
-            resetForm();
-            setAddOpen(true);
-          }}
-          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 sm:text-sm"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Location</span>
-        </button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+      <Card padding={0}>
         {loading ? (
-          <div className="space-y-3 p-5">
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : locations.length === 0 ? (
-          <div className="p-10 text-center">
-            <MapPin className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
-            <p className="mt-3 text-sm font-medium text-zinc-200">
-              No coverage locations configured
-            </p>
-            <p className="mt-1 text-xs text-zinc-400">
-              Add your first Abuja estate to make it selectable on the public NFiber checkout.
-            </p>
-          </div>
+          <VStack gap={2} padding={4}>
+            <Skeleton height={44} radius={2} index={0} />
+            <Skeleton height={50} radius={2} index={1} />
+            <Skeleton height={50} radius={2} index={2} />
+          </VStack>
         ) : (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-labelledby={captionId}
-            className="table-wrapper"
+          <ScrollableArea
+            label="Estates and coverage locations"
+            axis="inline"
+            width="100%"
           >
-            <table className="ng-table text-left text-sm">
-              <caption id={captionId} className="visually-hidden">
-                Estates and coverage locations
-              </caption>
-              <thead className="border-b border-zinc-800 bg-zinc-950 text-xs font-medium uppercase tracking-wider text-zinc-400">
-                <tr>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Estate Name
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    City
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Assigned Router
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Current Badge
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3">
-                    Created
-                  </th>
-                  <th scope="col" className="border-b border-zinc-800 px-4 py-3 text-right">
-                    Status Control
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {locations.map((loc) => {
-                  const assignedRouter =
-                    loc.router_id !== null ? routerMap.get(loc.router_id) : undefined;
-                  const isUpdating = updatingId === loc.id;
-
-                  return (
-                    <tr key={loc.id} className="transition-colors hover:bg-zinc-800/40">
-                      <th scope="row" className="px-4 py-3.5 text-left font-medium text-zinc-50">
-                        {loc.name}
-                      </th>
-
-                      <td data-col-label="City" className="px-4 py-3.5 text-zinc-300">
-                        {loc.city}
-                      </td>
-
-                      <td data-col-label="Assigned Router" className="px-4 py-3.5">
-                        {loc.router_name || assignedRouter ? (
-                          <div>
-                            <p className="text-sm text-zinc-200">
-                              {loc.router_name ?? assignedRouter?.name}
-                            </p>
-                            {assignedRouter ? (
-                              <p className="font-mono text-xs text-zinc-400">
-                                {assignedRouter.ip_address}
-                              </p>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-zinc-500">Unassigned</span>
-                        )}
-                      </td>
-
-                      <td data-col-label="Current Status" className="px-4 py-3.5">
-                        <StatusBadge status={loc.status} />
-                      </td>
-
-                      <td
-                        data-col-label="Created"
-                        className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-zinc-400"
-                      >
-                        {formatDate(loc.created_at)}
-                      </td>
-
-                      <td data-col-label="Change Status" className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          {isUpdating ? (
-                            <Loader2
-                              className="h-3.5 w-3.5 animate-spin text-zinc-400"
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                          <select
-                            aria-label={`Coverage status for ${loc.name}`}
-                            value={loc.status}
-                            disabled={isUpdating}
-                            onChange={(e) =>
-                              void handleStatusChange(loc, e.target.value as LocationStatus)
-                            }
-                            className="min-h-[34px] rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:border-zinc-700 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <option value="active">Active</option>
-                            <option value="coming_soon">Coming Soon</option>
-                            <option value="full">Full (At Capacity)</option>
-                          </select>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            <Table
+              data={locations as LocationRow[]}
+              columns={columns}
+              idKey="id"
+              hasHover
+              density="balanced"
+              verticalAlign="middle"
+              emptyState={
+                <EmptyState
+                  isCompact
+                  icon={<MapPin size={24} />}
+                  title="No coverage locations configured"
+                  description="Add your first Abuja estate to make it selectable on the public NFiber checkout."
+                />
+              }
+            />
+          </ScrollableArea>
         )}
-      </div>
+      </Card>
 
-      {/* Add Location Modal */}
-      <Modal
-        open={addOpen}
-        onClose={() => {
-          if (!creating) setAddOpen(false);
+      {/* Add Location Dialog */}
+      <Dialog
+        isOpen={addOpen}
+        onOpenChange={(open) => {
+          if (!creating) setAddOpen(open);
         }}
-        title="Add Estate / Coverage Location"
-        description="Register a new residential estate or commercial district in Abuja."
-        maxWidthClass="max-w-md"
-        preventClose={creating}
+        width={460}
+        purpose={creating ? "required" : "form"}
+        padding={5}
       >
-        <form method="post" onSubmit={(e) => void handleCreateLocation(e)} className="space-y-4">
+        <DialogHeader
+          title="Add Estate / Coverage Location"
+          subtitle="Register a new residential estate or commercial district in Abuja."
+          onOpenChange={creating ? undefined : setAddOpen}
+        />
+
+        <VStack gap={4} paddingBlockStart={4}>
           {formError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300"
-            >
-              {formError}
-            </div>
+            <Banner
+              status="error"
+              title="Validation error"
+              description={formError}
+              collapsible={false}
+            />
           ) : null}
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="loc-name" className="text-sm font-medium text-zinc-200">
-              Estate Name <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <input
-              id="loc-name"
-              name="name"
-              type="text"
-              autoFocus
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Brains & Hammers City, Life Camp"
-              className="ng-input min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-            />
-          </div>
+          <form
+            method="post"
+            onSubmit={(e) => void handleCreateLocation(e)}
+          >
+            <FormLayout>
+              <TextInput
+                label="Estate Name"
+                htmlName="name"
+                isRequired
+                hasAutoFocus
+                value={name}
+                onChange={setName}
+                placeholder="e.g. Brains & Hammers City, Life Camp"
+                width="100%"
+              />
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="loc-city" className="text-sm font-medium text-zinc-200">
-              City <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <input
-              id="loc-city"
-              name="city"
-              type="text"
-              required
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Abuja"
-              className="ng-input min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base text-zinc-50 placeholder:text-zinc-500 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-            />
-          </div>
+              <TextInput
+                label="City"
+                htmlName="city"
+                isRequired
+                value={city}
+                onChange={setCity}
+                placeholder="Abuja"
+                width="100%"
+              />
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="loc-router" className="text-sm font-medium text-zinc-200">
-              Assigned MikroTik Router
-            </label>
-            <select
-              id="loc-router"
-              name="router_id"
-              value={routerIdStr}
-              onChange={(e) => setRouterIdStr(e.target.value)}
-              className="min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base text-zinc-50 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-            >
-              <option value="">Unassigned (Select later)</option>
-              {routers.map((r) => (
-                <option key={r.id} value={String(r.id)}>
-                  {r.name} ({r.ip_address})
-                </option>
-              ))}
-            </select>
-          </div>
+              <Selector
+                label="Assigned MikroTik Router"
+                hasSearch={routers.length > 4}
+                value={routerIdStr}
+                onChange={(val) =>
+                  setRouterIdStr(val ?? UNASSIGNED_ROUTER_VALUE)
+                }
+                options={routerOptions}
+                width="100%"
+              />
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="loc-status" className="text-sm font-medium text-zinc-200">
-              Initial Availability Status
-            </label>
-            <select
-              id="loc-status"
-              name="status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as LocationStatus)}
-              className="min-h-[42px] w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base text-zinc-50 focus:border-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 sm:text-sm"
-            >
-              <option value="active">Active (Open for signups)</option>
-              <option value="coming_soon">Coming Soon</option>
-              <option value="full">Full (At Capacity)</option>
-            </select>
-          </div>
+              <Selector
+                label="Initial Availability Status"
+                value={status}
+                onChange={(val) => {
+                  if (val) setStatus(val as LocationStatus);
+                }}
+                options={[
+                  { value: "active", label: "Active (Open for signups)" },
+                  { value: "coming_soon", label: "Coming Soon" },
+                  { value: "full", label: "Full (At Capacity)" },
+                ]}
+                width="100%"
+              />
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-zinc-800 pt-4">
-            <button
-              type="button"
-              disabled={creating}
-              onClick={() => setAddOpen(false)}
-              className="min-h-[40px] rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              <span>Create Location</span>
-            </button>
-          </div>
-        </form>
-      </Modal>
-    </div>
+              <HStack justify="end" gap={2} paddingBlockStart={2}>
+                <Button
+                  label="Cancel"
+                  variant="secondary"
+                  isDisabled={creating}
+                  onClick={() => setAddOpen(false)}
+                />
+                <Button
+                  type="submit"
+                  label="Create Location"
+                  variant="primary"
+                  isLoading={creating}
+                />
+              </HStack>
+            </FormLayout>
+          </form>
+        </VStack>
+      </Dialog>
+    </VStack>
   );
 }

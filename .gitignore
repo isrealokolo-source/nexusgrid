@@ -29,3 +29,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# astryx theme preview outputs
+themes/*/*.png
+themes/*/*.html
+themes/*/*.history.json
+themes/*/*.pictures.json
+

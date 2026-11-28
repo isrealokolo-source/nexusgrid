@@ -2,6 +2,19 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Center } from "@astryxdesign/core/Center";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import {
   ADMIN_UNAUTH_EVENT,
   adminApi,
@@ -23,7 +36,6 @@ import {
   SubscribersTab,
   type SubscriberFilter,
 } from "@/components/admin/SubscribersTab";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 
 export default function AdminPortalPage() {
@@ -34,7 +46,8 @@ export default function AdminPortalPage() {
   const [sessionError, setSessionError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
-  const [subscriberFilter, setSubscriberFilter] = useState<SubscriberFilter>("all");
+  const [subscriberFilter, setSubscriberFilter] =
+    useState<SubscriberFilter>("all");
 
   const [subscribers, setSubscribers] = useState<AdminSubscriber[]>([]);
   const [locations, setLocations] = useState<AdminLocation[]>([]);
@@ -129,180 +142,195 @@ export default function AdminPortalPage() {
   };
 
   const pendingInstallCount = useMemo(
-    () => subscribers.filter((s) => s.install_status === "pending_install").length,
+    () =>
+      subscribers.filter((s) => s.install_status === "pending_install").length,
     [subscribers]
   );
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-zinc-950 p-6 lg:pl-72">
-        <div className="mx-auto max-w-6xl space-y-6 pt-6">
-          <Skeleton className="h-8 w-56" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Skeleton className="h-32 w-full rounded-xl" />
-            <Skeleton className="h-32 w-full rounded-xl" />
-            <Skeleton className="h-32 w-full rounded-xl" />
-            <Skeleton className="h-32 w-full rounded-xl" />
-          </div>
-          <Skeleton className="h-80 w-full rounded-xl" />
-        </div>
-      </div>
+      <AppShell variant="section" height="fill" contentPadding={6}>
+        <VStack gap={5} maxWidth={1200}>
+          <Skeleton width={240} height={32} radius={2} index={0} />
+          <Grid columns={{ minWidth: 210, max: 4 }} gap={4}>
+            <Skeleton height={124} radius={3} index={1} />
+            <Skeleton height={124} radius={3} index={2} />
+            <Skeleton height={124} radius={3} index={3} />
+            <Skeleton height={124} radius={3} index={4} />
+          </Grid>
+          <Skeleton height={300} radius={3} index={5} />
+        </VStack>
+      </AppShell>
     );
   }
 
   if (sessionError && !admin) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4">
-        <div className="w-full max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-6 text-center">
-          <AlertCircle className="mx-auto h-8 w-8 text-rose-400" aria-hidden="true" />
-          <h1 className="mt-3 text-base font-semibold text-zinc-50">
-            NOC Connection Error
-          </h1>
-          <p className="mt-1.5 text-xs text-zinc-400">{sessionError}</p>
-          <div className="mt-5 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => void verifyAdminSession()}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Retry</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-            >
-              Reset Session
-            </button>
-          </div>
-        </div>
-      </div>
+      <AppShell variant="section" height="fill">
+        <Center minHeight="100dvh" padding={6}>
+          <Card width="100%" maxWidth={440} padding={6}>
+            <EmptyState
+              headingLevel={1}
+              icon={<AlertCircle size={28} />}
+              title="NOC Connection Error"
+              description={sessionError}
+              actions={
+                <HStack gap={2} justify="center" wrap="wrap">
+                  <Button
+                    label="Retry"
+                    variant="primary"
+                    icon={<RefreshCw size={14} />}
+                    onClick={() => void verifyAdminSession()}
+                  />
+                  <Button
+                    label="Reset Session"
+                    variant="secondary"
+                    onClick={handleLogout}
+                  />
+                </HStack>
+              }
+            />
+          </Card>
+        </Center>
+      </AppShell>
     );
   }
 
   if (!admin) {
-    return <AdminLoginCard onAuthenticated={(me) => void handleAuthenticated(me)} />;
+    return (
+      <AdminLoginCard
+        onAuthenticated={(me) => void handleAuthenticated(me)}
+      />
+    );
   }
 
   const tabMeta: Record<AdminTab, { title: string; subtitle: string }> = {
     overview: {
       title: "NOC Operations Overview",
-      subtitle: "Real-time subscriber counts, installation queue, and Abuja estate status.",
+      subtitle:
+        "Real-time subscriber counts, installation queue, and Abuja estate status.",
     },
     subscribers: {
       title: "Subscribers & Install Queue",
-      subtitle: "Provision ONTs, manage billing states, and dispatch RADIUS CoA session kicks.",
+      subtitle:
+        "Provision ONTs, manage billing states, and dispatch RADIUS CoA session kicks.",
     },
     locations: {
       title: "Locations & Estates",
-      subtitle: "Manage fiber coverage estates across Abuja and bind MikroTik edge routers.",
+      subtitle:
+        "Manage fiber coverage estates across Abuja and bind MikroTik edge routers.",
     },
     routers: {
       title: "MikroTik Routers",
-      subtitle: "Configure RouterOS v7 NAS appliances, RADIUS secrets, and API endpoints.",
+      subtitle:
+        "Configure RouterOS v7 NAS appliances, RADIUS secrets, and API endpoints.",
     },
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50">
-      <AdminSidebar
-        admin={admin}
-        activeTab={activeTab}
-        pendingInstallCount={pendingInstallCount}
-        onSelectTab={(tab) => setActiveTab(tab)}
-        onLogout={handleLogout}
-      />
+    <AppShell
+      variant="section"
+      height="fill"
+      sideNav={
+        <AdminSidebar
+          admin={admin}
+          activeTab={activeTab}
+          pendingInstallCount={pendingInstallCount}
+          onSelectTab={(tab) => setActiveTab(tab)}
+          onLogout={handleLogout}
+        />
+      }
+    >
+      <Layout
+        height="fill"
+        contentWidth={1280}
+        header={
+          <LayoutHeader hasDivider padding={5}>
+            <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
+              <VStack gap={0.5}>
+                <Heading level={1}>{tabMeta[activeTab].title}</Heading>
+                <Text type="supporting" color="secondary">
+                  {tabMeta[activeTab].subtitle}
+                </Text>
+              </VStack>
 
-      <div className="lg:pl-64">
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {/* Page Header */}
-          <div className="mb-6 flex flex-col justify-between gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-zinc-50 sm:text-2xl">
-                {tabMeta[activeTab].title}
-              </h1>
-              <p className="mt-1 text-xs text-zinc-400 sm:text-sm">
-                {tabMeta[activeTab].subtitle}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              disabled={refreshing || dataLoading}
-              onClick={() => void loadOperationalData(true)}
-              className="inline-flex min-h-[38px] items-center justify-center gap-2 self-start rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:opacity-50 sm:self-auto"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-                aria-hidden="true"
+              <Button
+                label="Refresh Data"
+                variant="secondary"
+                size="sm"
+                isLoading={refreshing}
+                isDisabled={dataLoading}
+                icon={<RefreshCw size={14} />}
+                onClick={() => void loadOperationalData(true)}
               />
-              <span>Refresh Data</span>
-            </button>
-          </div>
+            </HStack>
+          </LayoutHeader>
+        }
+        content={
+          <LayoutContent padding={6}>
+            <VStack gap={5}>
+              {dataError ? (
+                <Banner
+                  status="error"
+                  title="NOC telemetry fetch error"
+                  description={dataError}
+                  collapsible={false}
+                  endContent={
+                    <Button
+                      label="Retry Fetch"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void loadOperationalData(false)}
+                    />
+                  }
+                />
+              ) : null}
 
-          {dataError ? (
-            <div
-              role="alert"
-              className="mb-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 sm:flex-row sm:items-center"
-            >
-              <div className="flex items-start gap-2.5 text-xs text-rose-200">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
-                <span>{dataError}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => void loadOperationalData(false)}
-                className="rounded-lg border border-rose-500/30 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-50 hover:bg-zinc-800"
-              >
-                Retry Fetch
-              </button>
-            </div>
-          ) : null}
+              {activeTab === "overview" ? (
+                <OverviewTab
+                  subscribers={subscribers}
+                  locations={locations}
+                  routers={routers}
+                  loading={dataLoading}
+                  onRefresh={() => loadOperationalData(true)}
+                  onJumpToPendingInstalls={() => {
+                    setSubscriberFilter("pending_install");
+                    setActiveTab("subscribers");
+                  }}
+                />
+              ) : null}
 
-          {activeTab === "overview" ? (
-            <OverviewTab
-              subscribers={subscribers}
-              locations={locations}
-              routers={routers}
-              loading={dataLoading}
-              onRefresh={() => loadOperationalData(true)}
-              onJumpToPendingInstalls={() => {
-                setSubscriberFilter("pending_install");
-                setActiveTab("subscribers");
-              }}
-            />
-          ) : null}
+              {activeTab === "subscribers" ? (
+                <SubscribersTab
+                  subscribers={subscribers}
+                  loading={dataLoading}
+                  adminRole={admin.role}
+                  filter={subscriberFilter}
+                  onFilterChange={setSubscriberFilter}
+                  onRefresh={() => loadOperationalData(true)}
+                />
+              ) : null}
 
-          {activeTab === "subscribers" ? (
-            <SubscribersTab
-              subscribers={subscribers}
-              loading={dataLoading}
-              adminRole={admin.role}
-              filter={subscriberFilter}
-              onFilterChange={setSubscriberFilter}
-              onRefresh={() => loadOperationalData(true)}
-            />
-          ) : null}
+              {activeTab === "locations" ? (
+                <LocationsTab
+                  locations={locations}
+                  routers={routers}
+                  loading={dataLoading}
+                  onRefresh={() => loadOperationalData(true)}
+                />
+              ) : null}
 
-          {activeTab === "locations" ? (
-            <LocationsTab
-              locations={locations}
-              routers={routers}
-              loading={dataLoading}
-              onRefresh={() => loadOperationalData(true)}
-            />
-          ) : null}
-
-          {activeTab === "routers" ? (
-            <RoutersTab
-              routers={routers}
-              loading={dataLoading}
-              onRefresh={() => loadOperationalData(true)}
-            />
-          ) : null}
-        </main>
-      </div>
-    </div>
+              {activeTab === "routers" ? (
+                <RoutersTab
+                  routers={routers}
+                  loading={dataLoading}
+                  onRefresh={() => loadOperationalData(true)}
+                />
+              ) : null}
+            </VStack>
+          </LayoutContent>
+        }
+      />
+    </AppShell>
   );
 }
